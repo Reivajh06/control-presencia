@@ -10,6 +10,7 @@
         <module name="apps.registration-service" />
         <module name="datahub" />
         <module name="apps.management-service" />
+        <module name="communication-service" />
       </profile>
     </annotationProcessing>
   </component>
