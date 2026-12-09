@@ -1,13 +1,16 @@
 package reivajh06.shiftshaper.ports;
 
+import reivajh06.shiftshaper.domain.model.Account;
 import reivajh06.shiftshaper.domain.model.Employee;
 import reivajh06.shiftshaper.domain.model.Role;
 
 import java.util.UUID;
 
-public interface EmployeeDatabase {
+public interface EmployeeDatabase extends AutoCloseable {
 
-	void registerEmployee(Employee employee);
+	void start();
+
+	void registerEmployee(Account account, Employee employee);
 
 	void removeEmployee(UUID employeeId);
 

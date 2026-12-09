@@ -1,0 +1,184 @@
+package reivajh06.shiftshaper.adapters;
+
+import reivajh06.shiftshaper.DatabaseException;
+import reivajh06.shiftshaper.domain.model.Account;
+import reivajh06.shiftshaper.domain.model.AccountRole;
+import reivajh06.shiftshaper.domain.model.Employee;
+import reivajh06.shiftshaper.domain.model.Role;
+import reivajh06.shiftshaper.ports.EmployeeDatabase;
+
+import java.io.File;
+import java.io.IOException;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
+public class SqliteDatabase implements EmployeeDatabase {
+
+	public static SqliteDatabase connect(String databasePath) {
+		File file = new File(databasePath);
+		file.mkdirs();
+
+		try {
+			file.createNewFile();
+
+		} catch (IOException e) {
+			throw new DatabaseException("Error while creating database file of path %s".formatted(databasePath), e);
+		}
+
+		return new SqliteDatabase(databasePath);
+	}
+
+	private static final String JDBC_TAG = "jdbc:sqlite:";
+
+	private final String databasePath;
+	private final Connection connection;
+
+	private SqliteDatabase(String databasePath) {
+		this.databasePath = databasePath;
+
+		try {
+			connection = DriverManager.getConnection(JDBC_TAG + databasePath);
+
+		} catch (SQLException e) {
+			throw new DatabaseException("Connection with database of path %s has failed".formatted(databasePath), e);
+		}
+	}
+
+	private <R> List<R> execute(String sentence, List<Object> params, ResultMapper<R> mapper) {
+		try(Statement statement = createStatement(sentence, params, connection)) {
+
+			if(statement instanceof PreparedStatement) ((PreparedStatement) statement).execute();
+			else statement.execute(sentence);
+
+			return mapper == null ?
+					List.of()
+					: getStatementResult(mapper, statement);
+
+		} catch (SQLException e) {
+			throw new DatabaseException("Error while executing sql sentence %s. The sentence may be malformed or have corrupted values".formatted(sentence), e);
+		}
+	}
+
+	private void execute(String sentence) {
+		execute(sentence, List.of(), null);
+	}
+
+	private void execute(String sentence, List<Object> params) {
+		execute(sentence, params, null);
+	}
+
+	private <R> List<R> getStatementResult(ResultMapper<R> mapper, Statement statement) throws SQLException {
+		try(ResultSet resultsPointer = statement.getResultSet()) {
+			List<R> resultsList = new ArrayList<>();
+
+			while(resultsPointer != null && resultsPointer.next()) {
+				resultsList.add((R) mapper.map(resultsPointer));
+			}
+			return resultsList;
+		}
+	}
+
+	private <R> Statement createStatement(String sentence, List<Object> params, Connection connection) throws SQLException {
+		if(params.isEmpty()) connection.createStatement();
+
+		PreparedStatement statement = connection.prepareStatement(sentence);
+		for(int i = 0; i < params.size(); i++) {
+			statement.setObject(i + 1, params.get(i));
+		}
+
+		return statement;
+	}
+
+	@Override
+	public void start() {
+		execute("""
+				PRAGMA foreign_keys = ON;
+				
+				CREATE TABLE IF NOT EXISTS role (
+				    name TEXT PRIMARY KEY NOT NULL
+				);
+				
+				CREATE TABLE IF NOT EXISTS employees (
+				    employee_id   TEXT PRIMARY KEY NOT NULL,
+				    name          TEXT NOT NULL,
+				    username      TEXT NOT NULL UNIQUE,
+				    hash_password TEXT NOT NULL,
+				    account_role  TEXT NOT NULL CHECK (
+				        account_role IN ('ADMIN', 'EMPLOYEE')
+				    ),
+				    role          TEXT NOT NULL,
+				    contract      TEXT NOT NULL,
+				    schedule      TEXT NOT NULL,
+				
+				    FOREIGN KEY (role) REFERENCES role(name)
+				        ON DELETE RESTRICT
+				        ON UPDATE CASCADE
+				);
+				""");
+	}
+
+	@Override
+	public void registerEmployee(Account account, Employee employee) {
+		execute(
+				"""
+						INSERT INTO employees (
+						    employee_id,
+						    name,
+						    username,
+						    hash_password,
+						    account_role,
+						    role,
+						    contract,
+						    schedule
+						) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+				""",
+				List.of(
+						employee.id().toString(),
+						employee.name(),
+						account.username(),
+						account.hashCode(),
+						account.accountRole().toString(),
+						employee.role(),
+						employee.contract(), //TODO ON JSON!!
+						employee.schedule() //TODO ON JSON!!
+						));
+	}
+
+	@Override
+	public void removeEmployee(UUID employeeId) {
+		execute("DELETE FROM employees WHERE employee_id = ?", List.of(employeeId));
+	}
+
+	@Override
+	public Employee employee(UUID employeeId) {
+		return null;
+	}
+
+	@Override
+	public boolean existsEmployee(Employee employee) {
+		return false;
+	}
+
+	@Override
+	public void registerRole(Role role) {
+
+	}
+
+	@Override
+	public void removeRole(Role role) {
+
+	}
+
+	@Override
+	public boolean roleExists(Role role) {
+		return false;
+	}
+
+	@Override
+	public void close() throws Exception {
+		connection.close();
+	}
+}
