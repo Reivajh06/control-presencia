@@ -1,0 +1,47 @@
+package reivajh06.shiftshaper.javalin;
+
+import io.javalin.http.Context;
+import reivajh06.shiftshaper.http.EndpointContext;
+import reivajh06.shiftshaper.http.HttpStatus;
+
+import java.util.List;
+import java.util.Map;
+
+public class JavalinEndpointContext implements EndpointContext {
+
+	public static JavalinEndpointContext of(Context ctx) {
+		return new JavalinEndpointContext(ctx);
+	}
+
+	private final Context ctx;
+
+	private JavalinEndpointContext(Context ctx) {
+		this.ctx = ctx;
+	}
+
+	@Override
+	public Map<String, String> pathParams() {
+		return ctx.pathParamMap();
+	}
+
+	@Override
+	public Map<String, List<String>> queryParams() {
+		return ctx.queryParamMap();
+	}
+
+	@Override
+	public String body() {
+		return ctx.body();
+	}
+
+	@Override
+	public EndpointContext setStatus(HttpStatus status) {
+		ctx.status(status.code());
+		return this;
+	}
+
+	@Override
+	public void sendResponse(String response) {
+		ctx.result(response);
+	}
+}
