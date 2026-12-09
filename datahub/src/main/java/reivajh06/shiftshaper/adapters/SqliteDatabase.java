@@ -1,19 +1,14 @@
 package reivajh06.shiftshaper.adapters;
 
 import reivajh06.shiftshaper.DatabaseException;
-import reivajh06.shiftshaper.domain.model.Account;
-import reivajh06.shiftshaper.domain.model.AccountRole;
-import reivajh06.shiftshaper.domain.model.Employee;
-import reivajh06.shiftshaper.domain.model.Role;
+import reivajh06.shiftshaper.JsonHandler;
+import reivajh06.shiftshaper.domain.model.*;
 import reivajh06.shiftshaper.ports.EmployeeDatabase;
 
 import java.io.File;
 import java.io.IOException;
 import java.sql.*;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 public class SqliteDatabase implements EmployeeDatabase {
 
@@ -142,8 +137,8 @@ public class SqliteDatabase implements EmployeeDatabase {
 						account.hashCode(),
 						account.accountRole().toString(),
 						employee.role(),
-						employee.contract(), //TODO ON JSON!!
-						employee.schedule() //TODO ON JSON!!
+						JsonHandler.serialize(employee.contract()),
+						JsonHandler.serialize(employee.schedule())
 						));
 	}
 
@@ -153,8 +148,32 @@ public class SqliteDatabase implements EmployeeDatabase {
 	}
 
 	@Override
-	public Employee employee(UUID employeeId) {
-		return null;
+	public Optional<Employee> employee(UUID employeeId) {
+		List<Employee> result = execute(
+				"""
+						SELECT * FROM employees
+						WHERE employee_id = ?;
+						""",
+				List.of(employeeId),
+				r -> {
+					try {
+						return new Employee(
+								UUID.fromString(r.getString("employee_id")),
+								r.getString("name"),
+								new Role(r.getString("role")),
+								JsonHandler.deserialize(r.getString("contract"), Contract.class),
+								JsonHandler.deserialize(r.getString("schedule"), Schedule.class)
+						);
+
+					} catch (SQLException e) {
+						throw new DatabaseException("Error while retrieving employee of id %s".formatted(employeeId), e);
+					}
+				}
+		);
+
+		return result.isEmpty() ?
+				Optional.empty()
+				: Optional.of(result.getFirst());
 	}
 
 	@Override

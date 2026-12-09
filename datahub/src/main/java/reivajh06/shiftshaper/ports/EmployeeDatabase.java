@@ -4,6 +4,7 @@ import reivajh06.shiftshaper.domain.model.Account;
 import reivajh06.shiftshaper.domain.model.Employee;
 import reivajh06.shiftshaper.domain.model.Role;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface EmployeeDatabase extends AutoCloseable {
@@ -14,7 +15,7 @@ public interface EmployeeDatabase extends AutoCloseable {
 
 	void removeEmployee(UUID employeeId);
 
-	Employee employee(UUID employeeId);
+	Optional<Employee> employee(UUID employeeId);
 
 	boolean existsEmployee(Employee employee);
 
