@@ -1,0 +1,30 @@
+package reivajh06.shiftshaper.http;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public interface EndpointContext {
+
+	Map<String, String> pathParams();
+
+	Map<String, List<String>> queryParams();
+
+	String body();
+
+	EndpointContext setStatus(HttpStatus status);
+
+	void sendResponse(String response);
+
+	default UUID uuidPathParam(String name) {
+		String value = pathParams().get(name);
+		if(value == null) throw new EndpointException(HttpStatus.BAD_REQUEST, "Path parameter %s is required".formatted(name));
+
+		try {
+			return UUID.fromString(value);
+
+		} catch(IllegalArgumentException e) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "%s is not a valid %s".formatted(value, name), e);
+		}
+	}
+}
