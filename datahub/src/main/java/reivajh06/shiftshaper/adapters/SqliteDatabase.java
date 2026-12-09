@@ -87,12 +87,29 @@ public class SqliteDatabase implements EmployeeDatabase {
 		return statement;
 	}
 
+	private static ResultMapper<Employee> toEmployee(UUID employeeId) {
+		return r -> {
+			try {
+				return new Employee(
+						UUID.fromString(r.getString("employee_id")),
+						r.getString("name"),
+						new Role(r.getString("role")),
+						JsonHandler.deserialize(r.getString("contract"), Contract.class),
+						JsonHandler.deserialize(r.getString("schedule"), Schedule.class)
+				);
+
+			} catch (SQLException e) {
+				throw new DatabaseException("Error while retrieving employee of id %s".formatted(employeeId), e);
+			}
+		};
+	}
+
 	@Override
 	public void start() {
 		execute("""
 				PRAGMA foreign_keys = ON;
 				
-				CREATE TABLE IF NOT EXISTS role (
+				CREATE TABLE IF NOT EXISTS roles (
 				    name TEXT PRIMARY KEY NOT NULL
 				);
 				
@@ -139,7 +156,7 @@ public class SqliteDatabase implements EmployeeDatabase {
 						employee.role(),
 						JsonHandler.serialize(employee.contract()),
 						JsonHandler.serialize(employee.schedule())
-						));
+				));
 	}
 
 	@Override
@@ -155,20 +172,7 @@ public class SqliteDatabase implements EmployeeDatabase {
 						WHERE employee_id = ?;
 						""",
 				List.of(employeeId),
-				r -> {
-					try {
-						return new Employee(
-								UUID.fromString(r.getString("employee_id")),
-								r.getString("name"),
-								new Role(r.getString("role")),
-								JsonHandler.deserialize(r.getString("contract"), Contract.class),
-								JsonHandler.deserialize(r.getString("schedule"), Schedule.class)
-						);
-
-					} catch (SQLException e) {
-						throw new DatabaseException("Error while retrieving employee of id %s".formatted(employeeId), e);
-					}
-				}
+				toEmployee(employeeId)
 		);
 
 		return result.isEmpty() ?
@@ -178,22 +182,61 @@ public class SqliteDatabase implements EmployeeDatabase {
 
 	@Override
 	public boolean existsEmployee(Employee employee) {
-		return false;
+		return execute(
+				"""
+						SELECT EXISTS (
+						    SELECT 1 FROM employees
+						    WHERE employee_id = ?
+						);
+				""",
+				List.of(employee.id().toString()), r -> {
+					try {
+						return r.getBoolean(1);
+					} catch (SQLException e) {
+						throw new RuntimeException(e);
+					}
+				}
+		)
+				.getFirst();
 	}
 
 	@Override
 	public void registerRole(Role role) {
-
+		execute(
+				"""
+						INSERT INTO roles (name)
+						VALUES (?);
+				""",
+				List.of(role.name()));
 	}
 
 	@Override
 	public void removeRole(Role role) {
-
+		execute(
+				"""
+						DELETE FROM roles
+						WHERE name = ?;
+				""",
+				List.of(role.name())
+		);
 	}
 
 	@Override
 	public boolean roleExists(Role role) {
-		return false;
+		return execute(
+				"""
+						SELECT EXISTS (
+						    SELECT 1 FROM role
+						    WHERE name = ?
+						);
+				""",
+				List.of(role.name()), r -> {
+					try {
+						return r.getBoolean(1);
+					} catch (SQLException e) {
+						throw new DatabaseException("Error while checking role %s existence".formatted(role.name()), e);
+					}
+				}).getFirst();
 	}
 
 	@Override
