@@ -31,7 +31,7 @@ public final class Shift {
 	public long workedHours() {
 		return timeSlots.stream()
 				.map(TimeSlot::duration)
-				.mapToLong(Duration::toHours)
-				.sum();
+				.reduce(Duration.ZERO, Duration::plus)
+				.toHours();
 	}
 }
