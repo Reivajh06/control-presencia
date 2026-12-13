@@ -2,14 +2,24 @@ package reivajh06.shiftshaper.ports;
 
 public enum EventType {
 
-	EMPLOYEE_REGISTRATION,
-	EMPLOYEE_REMOVAL,
-	ROLE_REGISTRATION,
-	ROLE_REMOVAL,
-	DEPARTMENT_REGISTRATION,
-	DEPARTMENT_REMOVAL,
-	ACCOUNT_REGISTRATION,
-	ACCOUNT_REMOVAL;
+	EMPLOYEE_REGISTRATION("employee.registered"),
+	EMPLOYEE_REMOVAL("employee.removed"),
+	ROLE_REGISTRATION("role.registered"),
+	ROLE_REMOVAL("role.removed"),
+	DEPARTMENT_REGISTRATION("department.registered"),
+	DEPARTMENT_REMOVAL("department.removed"),
+	ACCOUNT_REGISTRATION("account.registered"),
+	ACCOUNT_REMOVAL("account.removed");
+
+	private final String topic;
+
+	EventType(String topic) {
+		this.topic = topic;
+	}
+
+	public String topic() {
+		return topic;
+	}
 
 	public String formattedName() {
 		return name().toLowerCase();

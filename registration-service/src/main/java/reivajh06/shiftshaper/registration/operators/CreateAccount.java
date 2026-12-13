@@ -8,6 +8,6 @@ public class CreateAccount implements EndpointOperator<AccountCreationRequest, V
 
 	@Override
 	public Void run(EndpointContext ctx, AccountCreationRequest accountDetails) {
-		
+		return null;
 	}
 }

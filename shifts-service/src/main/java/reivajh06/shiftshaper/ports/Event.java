@@ -1,5 +1,7 @@
 package reivajh06.shiftshaper.ports;
 
+import reivajh06.shiftshaper.JsonHandler;
+
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -35,5 +37,9 @@ public class Event {
 
 	public Object content() {
 		return content;
+	}
+
+	public <C> C contentAs(Class<C> type) {
+		return JsonHandler.deserialize(JsonHandler.serialize(content), type);
 	}
 }

@@ -1,0 +1,200 @@
+package reivajh06.shiftshaper.adapters;
+
+import reivajh06.shiftshaper.DatabaseException;
+import reivajh06.shiftshaper.JsonHandler;
+import reivajh06.shiftshaper.domain.model.*;
+import reivajh06.shiftshaper.domain.model.schedule.Schedule;
+import reivajh06.shiftshaper.ports.EmployeeDatabase;
+
+import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public class SqliteEmployeeDatabase extends SqliteDatabase implements EmployeeDatabase {
+
+	public static SqliteEmployeeDatabase connect(String databasePath) {
+		return new SqliteEmployeeDatabase(databasePath);
+	}
+
+	private SqliteEmployeeDatabase(String databasePath) {
+		super(databasePath);
+	}
+
+	private static ResultMapper<Employee> toEmployee(UUID employeeId) {
+		return r -> {
+			try {
+				String departmentName = r.getString("department");
+				return new Employee(
+						UUID.fromString(r.getString("employee_id")),
+						r.getString("name"),
+						new Role(r.getString("role")),
+						JsonHandler.deserialize(r.getString("contract"), Contract.class),
+						JsonHandler.deserialize(r.getString("schedule"), Schedule.class),
+						departmentName == null ? null : new Department(departmentName)
+				);
+
+			} catch (SQLException e) {
+				throw new DatabaseException("Error while retrieving employee of id %s".formatted(employeeId), e);
+			}
+		};
+	}
+
+	@Override
+	public void init() {
+		execute("PRAGMA foreign_keys = ON;");
+		execute(
+				"""
+				CREATE TABLE IF NOT EXISTS roles (
+				    name TEXT PRIMARY KEY NOT NULL
+				);
+				""");
+		execute(
+				"""
+				CREATE TABLE IF NOT EXISTS departments (
+				    name TEXT PRIMARY KEY NOT NULL
+				);
+				""");
+		execute(
+				"""
+				CREATE TABLE IF NOT EXISTS employees (
+				    employee_id   TEXT PRIMARY KEY NOT NULL,
+				    name          TEXT NOT NULL,
+				    role          TEXT NOT NULL,
+				    department    TEXT,
+				    contract      TEXT NOT NULL,
+				    schedule      TEXT NOT NULL,
+
+				    FOREIGN KEY (role) REFERENCES roles(name)
+				        ON DELETE RESTRICT
+				        ON UPDATE CASCADE,
+				    FOREIGN KEY (department) REFERENCES departments(name)
+				        ON DELETE SET NULL
+				        ON UPDATE CASCADE
+				);
+				""");
+	}
+
+	@Override
+	public void registerEmployee(Employee employee) {
+		execute(
+				"""
+						INSERT INTO employees (
+						    employee_id,
+						    name,
+						    role,
+						    department,
+						    contract,
+						    schedule
+						) VALUES (?, ?, ?, ?, ?, ?);
+				""",
+				Arrays.asList(
+						employee.id().toString(),
+						employee.name(),
+						employee.role().name(),
+						employee.department() == null ? null : employee.department().name(),
+						JsonHandler.serialize(employee.contract()),
+						JsonHandler.serialize(employee.schedule())
+				));
+	}
+
+	@Override
+	public void removeEmployee(UUID employeeId) {
+		execute("DELETE FROM employees WHERE employee_id = ?", List.of(employeeId.toString()));
+	}
+
+	@Override
+	public Optional<Employee> employee(UUID employeeId) {
+		List<Employee> result = execute(
+				"""
+						SELECT * FROM employees
+						WHERE employee_id = ?;
+						""",
+				List.of(employeeId.toString()),
+				toEmployee(employeeId)
+		);
+
+		return result.isEmpty() ?
+				Optional.empty()
+				: Optional.of(result.getFirst());
+	}
+
+	@Override
+	public boolean existsEmployee(Employee employee) {
+		return exists(
+				"""
+						SELECT EXISTS (
+						    SELECT 1 FROM employees
+						    WHERE employee_id = ?
+						);
+				""",
+				List.of(employee.id().toString()));
+	}
+
+	@Override
+	public void registerRole(Role role) {
+		execute(
+				"""
+						INSERT INTO roles (name)
+						VALUES (?);
+				""",
+				List.of(role.name()));
+	}
+
+	@Override
+	public void removeRole(Role role) {
+		execute(
+				"""
+						DELETE FROM roles
+						WHERE name = ?;
+				""",
+				List.of(role.name())
+		);
+	}
+
+	@Override
+	public boolean roleExists(Role role) {
+		return exists(
+				"""
+						SELECT EXISTS (
+						    SELECT 1 FROM roles
+						    WHERE name = ?
+						);
+				""",
+				List.of(role.name()));
+	}
+
+	@Override
+	public void registerDepartment(Department department) {
+		execute(
+				"""
+						INSERT INTO departments (name)
+						VALUES (?);
+				""",
+				List.of(department.name()));
+	}
+
+	@Override
+	public void removeDepartment(Department department) {
+		execute(
+				"""
+						DELETE FROM departments
+						WHERE name = ?;
+				""",
+				List.of(department.name())
+		);
+	}
+
+	@Override
+	public boolean departmentExists(Department department) {
+		return exists(
+				"""
+						SELECT EXISTS (
+						    SELECT 1 FROM departments
+						    WHERE name = ?
+						);
+				""",
+				List.of(department.name()));
+	}
+}

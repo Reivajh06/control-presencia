@@ -5,7 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import reivajh06.shiftshaper.adapters.JsonDatalake;
-import reivajh06.shiftshaper.adapters.SqliteDatabase;
+import reivajh06.shiftshaper.adapters.SqliteAccountDatabase;
+import reivajh06.shiftshaper.adapters.SqliteEmployeeDatabase;
 import reivajh06.shiftshaper.domain.model.*;
 import reivajh06.shiftshaper.domain.model.schedule.Schedule;
 import reivajh06.shiftshaper.domain.model.schedule.Shift;
@@ -29,21 +30,30 @@ class ShiftShaperIntegrationTest {
 	@TempDir
 	Path tempDir;
 
-	private SqliteDatabase database;
+	private SqliteEmployeeDatabase employeeDatabase;
+	private SqliteAccountDatabase accountDatabase;
 	private JsonDatalake datalake;
 
 	@BeforeEach
 	void setUp() {
-		database = SqliteDatabase.connect(tempDir.resolve("test.db").toString());
-		database.init();
+		employeeDatabase = SqliteEmployeeDatabase.connect(tempDir.resolve("management.db").toString());
+		employeeDatabase.init();
+		accountDatabase = SqliteAccountDatabase.connect(tempDir.resolve("registration.db").toString());
+		accountDatabase.init();
 		datalake = new JsonDatalake(tempDir.resolve("datalake").toString());
-		ShiftShaper.databaseUsed(database);
-		ShiftShaper.datalakeUsed(datalake);
+
+		ShiftShaper.employeeDatabaseUsed(employeeDatabase);
+		ShiftShaper.accountDatabaseUsed(accountDatabase);
+		ShiftShaper.eventBrokerUsed(new InMemoryEventBroker());
+
+		ShiftShaper.subscribe("datalake", "#", datalake::publish);
+		ShiftShaper.subscribe("registration", EventType.EMPLOYEE_REMOVAL.topic(), event -> accountDatabase.removeAccount(event.contentAs(UUID.class)));
 	}
 
 	@AfterEach
 	void tearDown() throws Exception {
-		if (database != null) database.close();
+		if (employeeDatabase != null) employeeDatabase.close();
+		if (accountDatabase != null) accountDatabase.close();
 	}
 
 	@Test
@@ -52,10 +62,10 @@ class ShiftShaperIntegrationTest {
 		Department department = new Department("Engineering");
 
 		ShiftShaper.registerRole(role);
-		database.registerDepartment(department);
+		employeeDatabase.registerDepartment(department);
 
 		assertTrue(ShiftShaper.roleExists(role));
-		assertTrue(database.departmentExists(department));
+		assertTrue(employeeDatabase.departmentExists(department));
 
 		Schedule schedule = new Schedule(List.of(
 				new WorkDay(DayOfWeek.MONDAY, List.of(
@@ -70,7 +80,6 @@ class ShiftShaperIntegrationTest {
 		));
 
 		UUID employeeId = UUID.randomUUID();
-		Account account = new Account("alice", UUID.randomUUID(), AccountRole.EMPLOYEE);
 		Employee employee = new Employee(
 				employeeId,
 				"Alice Smith",
@@ -79,10 +88,13 @@ class ShiftShaperIntegrationTest {
 				schedule,
 				department
 		);
+		Account account = new Account(employeeId, "alice", UUID.randomUUID(), AccountRole.EMPLOYEE);
 
-		ShiftShaper.registerEmployee(account, employee);
+		ShiftShaper.registerEmployee(employee);
+		ShiftShaper.registerAccount(account);
 
 		assertTrue(ShiftShaper.existsEmployee(employee));
+		assertEquals(Optional.of(account), ShiftShaper.account("alice"));
 		Optional<Employee> loaded = ShiftShaper.employee(employeeId);
 		assertTrue(loaded.isPresent());
 		assertEquals("Alice Smith", loaded.get().name());
@@ -93,6 +105,7 @@ class ShiftShaperIntegrationTest {
 		ShiftShaper.removeEmployee(employeeId);
 		assertFalse(ShiftShaper.existsEmployee(employee));
 		assertTrue(ShiftShaper.employee(employeeId).isEmpty());
+		assertTrue(ShiftShaper.account("alice").isEmpty());
 
 		ShiftShaper.removeRole(role);
 		assertFalse(ShiftShaper.roleExists(role));
