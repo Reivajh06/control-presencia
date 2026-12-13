@@ -78,7 +78,7 @@ public class SqliteDatabase implements EmployeeDatabase {
 	}
 
 	private <R> Statement createStatement(String sentence, List<Object> params, Connection connection) throws SQLException {
-		if(params.isEmpty()) connection.createStatement();
+		if(params.isEmpty()) return connection.createStatement();
 
 		PreparedStatement statement = connection.prepareStatement(sentence);
 		for(int i = 0; i < params.size(); i++) {
@@ -91,12 +91,14 @@ public class SqliteDatabase implements EmployeeDatabase {
 	private static ResultMapper<Employee> toEmployee(UUID employeeId) {
 		return r -> {
 			try {
+				String departmentName = r.getString("department");
 				return new Employee(
 						UUID.fromString(r.getString("employee_id")),
 						r.getString("name"),
 						new Role(r.getString("role")),
 						JsonHandler.deserialize(r.getString("contract"), Contract.class),
-						JsonHandler.deserialize(r.getString("schedule"), Schedule.class)
+						JsonHandler.deserialize(r.getString("schedule"), Schedule.class),
+						departmentName == null ? null : new Department(departmentName)
 				);
 
 			} catch (SQLException e) {
@@ -114,6 +116,10 @@ public class SqliteDatabase implements EmployeeDatabase {
 				    name TEXT PRIMARY KEY NOT NULL
 				);
 				
+				CREATE TABLE IF NOT EXISTS departments (
+				    name TEXT PRIMARY KEY NOT NULL
+				);
+				
 				CREATE TABLE IF NOT EXISTS employees (
 				    employee_id   TEXT PRIMARY KEY NOT NULL,
 				    name          TEXT NOT NULL,
@@ -123,11 +129,15 @@ public class SqliteDatabase implements EmployeeDatabase {
 				        account_role IN ('ADMIN', 'EMPLOYEE')
 				    ),
 				    role          TEXT NOT NULL,
+				    department    TEXT,
 				    contract      TEXT NOT NULL,
 				    schedule      TEXT NOT NULL,
 				
-				    FOREIGN KEY (role) REFERENCES role(name)
+				    FOREIGN KEY (role) REFERENCES roles(name)
 				        ON DELETE RESTRICT
+				        ON UPDATE CASCADE,
+				    FOREIGN KEY (department) REFERENCES departments(name)
+				        ON DELETE SET NULL
 				        ON UPDATE CASCADE
 				);
 				""");
@@ -144,17 +154,19 @@ public class SqliteDatabase implements EmployeeDatabase {
 						    hash_password,
 						    account_role,
 						    role,
+						    department,
 						    contract,
 						    schedule
-						) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+						) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 				""",
-				List.of(
+				Arrays.asList(
 						employee.id().toString(),
 						employee.name(),
 						account.username(),
-						account.hashCode(),
+						account.hashPassword().toString(),
 						account.accountRole().toString(),
-						employee.role(),
+						employee.role().name(),
+						employee.department() == null ? null : employee.department().name(),
 						JsonHandler.serialize(employee.contract()),
 						JsonHandler.serialize(employee.schedule())
 				));
@@ -162,7 +174,7 @@ public class SqliteDatabase implements EmployeeDatabase {
 
 	@Override
 	public void removeEmployee(UUID employeeId) {
-		execute("DELETE FROM employees WHERE employee_id = ?", List.of(employeeId));
+		execute("DELETE FROM employees WHERE employee_id = ?", List.of(employeeId.toString()));
 	}
 
 	@Override
@@ -172,7 +184,7 @@ public class SqliteDatabase implements EmployeeDatabase {
 						SELECT * FROM employees
 						WHERE employee_id = ?;
 						""",
-				List.of(employeeId),
+				List.of(employeeId.toString()),
 				toEmployee(employeeId)
 		);
 
@@ -227,7 +239,7 @@ public class SqliteDatabase implements EmployeeDatabase {
 		return execute(
 				"""
 						SELECT EXISTS (
-						    SELECT 1 FROM role
+						    SELECT 1 FROM roles
 						    WHERE name = ?
 						);
 				""",
@@ -236,6 +248,45 @@ public class SqliteDatabase implements EmployeeDatabase {
 						return r.getBoolean(1);
 					} catch (SQLException e) {
 						throw new DatabaseException("Error while checking role %s existence".formatted(role.name()), e);
+					}
+				}).getFirst();
+	}
+
+	@Override
+	public void registerDepartment(Department department) {
+		execute(
+				"""
+						INSERT INTO departments (name)
+						VALUES (?);
+				""",
+				List.of(department.name()));
+	}
+
+	@Override
+	public void removeDepartment(Department department) {
+		execute(
+				"""
+						DELETE FROM departments
+						WHERE name = ?;
+				""",
+				List.of(department.name())
+		);
+	}
+
+	@Override
+	public boolean departmentExists(Department department) {
+		return execute(
+				"""
+						SELECT EXISTS (
+						    SELECT 1 FROM departments
+						    WHERE name = ?
+						);
+				""",
+				List.of(department.name()), r -> {
+					try {
+						return r.getBoolean(1);
+					} catch (SQLException e) {
+						throw new DatabaseException("Error while checking department %s existence".formatted(department.name()), e);
 					}
 				}).getFirst();
 	}

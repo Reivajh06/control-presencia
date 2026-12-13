@@ -1,6 +1,7 @@
 package reivajh06.shiftshaper.ports;
 
 import reivajh06.shiftshaper.domain.model.Account;
+import reivajh06.shiftshaper.domain.model.Department;
 import reivajh06.shiftshaper.domain.model.Employee;
 import reivajh06.shiftshaper.domain.model.Role;
 
@@ -24,4 +25,10 @@ public interface EmployeeDatabase extends AutoCloseable {
 	void removeRole(Role role);
 
 	boolean roleExists(Role role);
+
+	void registerDepartment(Department department);
+
+	void removeDepartment(Department department);
+
+	boolean departmentExists(Department department);
 }
