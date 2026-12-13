@@ -108,7 +108,7 @@ public class SqliteDatabase implements EmployeeDatabase {
 	}
 
 	@Override
-	public void start() {
+	public void init() {
 		execute("""
 				PRAGMA foreign_keys = ON;
 				

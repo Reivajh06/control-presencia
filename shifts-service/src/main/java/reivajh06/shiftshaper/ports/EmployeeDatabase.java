@@ -10,7 +10,7 @@ import java.util.UUID;
 
 public interface EmployeeDatabase extends AutoCloseable {
 
-	void start();
+	void init();
 
 	void registerEmployee(Account account, Employee employee);
 
