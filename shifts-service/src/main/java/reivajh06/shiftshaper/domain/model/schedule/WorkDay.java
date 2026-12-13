@@ -1,4 +1,4 @@
-package reivajh06.shiftshaper.domain.model;
+package reivajh06.shiftshaper.domain.model.schedule;
 
 import java.time.DayOfWeek;
 import java.util.List;

@@ -3,6 +3,7 @@ package reivajh06.shiftshaper.adapters;
 import reivajh06.shiftshaper.DatabaseException;
 import reivajh06.shiftshaper.JsonHandler;
 import reivajh06.shiftshaper.domain.model.*;
+import reivajh06.shiftshaper.domain.model.schedule.Schedule;
 import reivajh06.shiftshaper.ports.EmployeeDatabase;
 
 import java.io.File;

@@ -16,6 +16,8 @@ temp/
 !**/src/test/**/target/
 !**/src/main/**/build/
 !**/src/test/**/build/
+**/src/main/resources/web
+TODO.md
 
 ### Local Databases & Logs ###
 *.db

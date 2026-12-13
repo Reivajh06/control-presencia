@@ -1,7 +1,6 @@
-package reivajh06.shiftshaper.domain.model;
+package reivajh06.shiftshaper.domain.model.schedule;
 
 import java.time.DayOfWeek;
-import java.time.Duration;
 import java.util.List;
 
 public record Schedule(
@@ -18,10 +17,10 @@ public record Schedule(
 				.toList();
 	}
 
-	public Duration hoursWeeklyWorked() {
+	public long hoursWeeklyWorked() {
 		return workDays.stream()
 				.flatMap(w -> w.shifts().stream())
-				.map(Shift::duration)
-				.reduce(Duration.ZERO, Duration::plus);
+				.mapToLong(Shift::workedHours)
+				.sum();
 	}
 }
