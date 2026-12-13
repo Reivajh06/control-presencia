@@ -15,7 +15,7 @@ public class SqliteDatabase implements EmployeeDatabase {
 
 	public static SqliteDatabase connect(String databasePath) {
 		File file = new File(databasePath);
-		file.mkdirs();
+		file.getAbsoluteFile().getParentFile().mkdirs();
 
 		try {
 			file.createNewFile();
@@ -109,17 +109,21 @@ public class SqliteDatabase implements EmployeeDatabase {
 
 	@Override
 	public void init() {
-		execute("""
-				PRAGMA foreign_keys = ON;
-				
+		execute("PRAGMA foreign_keys = ON;");
+		execute(
+				"""	
 				CREATE TABLE IF NOT EXISTS roles (
 				    name TEXT PRIMARY KEY NOT NULL
 				);
-				
+				""");
+		execute(
+				"""
 				CREATE TABLE IF NOT EXISTS departments (
 				    name TEXT PRIMARY KEY NOT NULL
 				);
-				
+				""");
+		execute(
+				"""
 				CREATE TABLE IF NOT EXISTS employees (
 				    employee_id   TEXT PRIMARY KEY NOT NULL,
 				    name          TEXT NOT NULL,
