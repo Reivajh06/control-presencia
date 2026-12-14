@@ -17,7 +17,7 @@ public class GenerateToken implements EndpointOperator<Void, TokenGenerationResu
     private final EventBroker eventBroker;
     private final RegistrationDatabase database;
 
-    public GenerateToken(EventBroker eventBroker, RegistrationDatabase database) {
+    public GenerateToken(RegistrationDatabase database, EventBroker eventBroker) {
         this.eventBroker = eventBroker;
         this.database = database;
     }

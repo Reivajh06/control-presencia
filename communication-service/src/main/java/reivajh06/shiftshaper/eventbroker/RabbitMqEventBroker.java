@@ -38,7 +38,8 @@ public class RabbitMqEventBroker implements EventBroker {
 		this(DEFAULT_PORT, DEFAULT_HOST);
 	}
 
-	public void deploy() {
+	@Override
+	public void connect() {
 		ConnectionFactory factory = new ConnectionFactory();
 		factory.setPort(port);
 		factory.setHost(host);

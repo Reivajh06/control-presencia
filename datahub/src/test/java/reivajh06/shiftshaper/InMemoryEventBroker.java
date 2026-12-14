@@ -14,6 +14,11 @@ public class InMemoryEventBroker implements EventBroker {
 	private final List<Subscription> subscriptions = new ArrayList<>();
 
 	@Override
+	public void connect() {
+
+	}
+
+	@Override
 	public void publish(Event event) {
 		String json = JsonHandler.serialize(event);
 

@@ -44,4 +44,19 @@ public class JavalinEndpointContext implements EndpointContext {
 	public void sendResponse(String response) {
 		ctx.result(response);
 	}
+
+	@Override
+	public void invalidateSession() {
+		ctx.req().getSession().invalidate();
+	}
+
+	@Override
+	public void sessionAttribute(String name, Object value) {
+		ctx.sessionAttribute(name, value);
+	}
+
+	@Override
+	public <V> V sessionAttribute(String name) {
+		return ctx.sessionAttribute(name);
+	}
 }

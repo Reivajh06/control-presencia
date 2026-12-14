@@ -12,6 +12,12 @@ public interface EndpointContext {
 
 	String body();
 
+	void invalidateSession();
+
+	void sessionAttribute(String name, Object value);
+
+	<V> V sessionAttribute(String name);
+
 	EndpointContext setStatus(HttpStatus status);
 
 	void sendResponse(String response);

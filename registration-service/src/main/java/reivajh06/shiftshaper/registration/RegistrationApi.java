@@ -3,18 +3,21 @@ package reivajh06.shiftshaper.registration;
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.staticfiles.Location;
 import reivajh06.shiftshaper.http.EndpointHandler;
+import reivajh06.shiftshaper.http.EndpointOperator;
 import reivajh06.shiftshaper.javalin.JavalinApi;
 import reivajh06.shiftshaper.javalin.JavalinEndpointContext;
 import reivajh06.shiftshaper.ports.EventBroker;
 import reivajh06.shiftshaper.ports.RegistrationDatabase;
 import reivajh06.shiftshaper.registration.operators.CreateAccount;
+import reivajh06.shiftshaper.registration.operators.GenerateToken;
+import reivajh06.shiftshaper.registration.operators.Login;
 
 public class RegistrationApi extends JavalinApi {
 
 	private static final int DEFAULT_PORT = 6262;
 
-	private RegistrationDatabase registrationDatabase;
-	private EventBroker eventBroker;
+	private final RegistrationDatabase registrationDatabase;
+	private final EventBroker eventBroker;
 
 	public RegistrationApi(RegistrationDatabase registrationDatabase, EventBroker eventBroker) {
 		this.registrationDatabase = registrationDatabase;
@@ -31,7 +34,9 @@ public class RegistrationApi extends JavalinApi {
 	protected void configureEndpoints(JavalinConfig config) {
 		config.staticFiles.add("/web", Location.CLASSPATH);
 
-		config.routes.post("/api/registration/create", c -> EndpointHandler.of(new CreateAccount(registrationDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
+		config.routes.post("/api/registration/account", c -> EndpointHandler.of(new CreateAccount(registrationDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
+		config.routes.post("/api/registration/token", c -> EndpointHandler.of(new GenerateToken(registrationDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
+		config.routes.post("/api/registration/login", c -> EndpointHandler.of(new Login(registrationDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 	}
 
 	@Override

@@ -11,7 +11,9 @@ public enum EventType {
 	ACCOUNT_REGISTRATION("account.registered"),
 	ACCOUNT_REMOVAL("account.removed"),
 	TOKEN_CREATION("token.created"),
-	TOKEN_REMOVAL("token.removed");
+	TOKEN_REMOVAL("token.removed"),
+	LOGIN("account.login"),
+	LOGOUT("account.logout");
 
 	private final String topic;
 
