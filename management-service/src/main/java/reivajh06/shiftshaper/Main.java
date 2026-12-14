@@ -1,27 +1,16 @@
 package reivajh06.shiftshaper;
 
+import reivajh06.shiftshaper.adapters.sqlite.SqliteManagementDatabase;
 import reivajh06.shiftshaper.manager.ManagementApi;
+import reivajh06.shiftshaper.ports.ManagementDatabase;
 
 public class Main {
 
 	public static void main(String[] args) {
-		ManagementApi managementApi;
+		ManagementDatabase database = SqliteManagementDatabase.connect();
+		database.init();
 
-		if(args.length != 1) managementApi = new ManagementApi();
-
-		else managementApi = parseAndAssignPort(args[0]);
-
-		managementApi.start();
-	}
-
-	private static ManagementApi parseAndAssignPort(String arg) {
-		ManagementApi managementApi;
-		try {
-			managementApi = new ManagementApi(Integer.parseInt(arg));
-
-		} catch(NumberFormatException e) {
-			throw new IllegalArgumentException("specified port %s for Management server configuration has an invalid format".formatted(arg));
-		}
-		return managementApi;
+		ManagementApi api = new ManagementApi(database);
+		api.start();
 	}
 }

@@ -1,10 +1,13 @@
-package reivajh06.shiftshaper.adapters;
+package reivajh06.shiftshaper.adapters.sqlite;
 
 import reivajh06.shiftshaper.DatabaseException;
 import reivajh06.shiftshaper.JsonHandler;
-import reivajh06.shiftshaper.domain.model.*;
+import reivajh06.shiftshaper.domain.model.Contract;
+import reivajh06.shiftshaper.domain.model.Department;
+import reivajh06.shiftshaper.domain.model.Employee;
+import reivajh06.shiftshaper.domain.model.Role;
 import reivajh06.shiftshaper.domain.model.schedule.Schedule;
-import reivajh06.shiftshaper.ports.EmployeeDatabase;
+import reivajh06.shiftshaper.ports.ManagementDatabase;
 
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -12,13 +15,19 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public class SqliteEmployeeDatabase extends SqliteDatabase implements EmployeeDatabase {
+public class SqliteManagementDatabase extends SqliteDatabase implements ManagementDatabase {
 
-	public static SqliteEmployeeDatabase connect(String databasePath) {
-		return new SqliteEmployeeDatabase(databasePath);
+	private static final String DEFAULT_PATH = "temp/management.db";
+
+	public static SqliteManagementDatabase connect(String databasePath) {
+		return new SqliteManagementDatabase(databasePath);
 	}
 
-	private SqliteEmployeeDatabase(String databasePath) {
+	public static SqliteManagementDatabase connect() {
+		return new SqliteManagementDatabase(DEFAULT_PATH);
+	}
+
+	private SqliteManagementDatabase(String databasePath) {
 		super(databasePath);
 	}
 
@@ -105,6 +114,16 @@ public class SqliteEmployeeDatabase extends SqliteDatabase implements EmployeeDa
 	}
 
 	@Override
+	public Optional<Role> role(String roleName) {
+		return Optional.empty();
+	}
+
+	@Override
+	public Optional<Department> department(String departmentName) {
+		return Optional.empty();
+	}
+
+	@Override
 	public Optional<Employee> employee(UUID employeeId) {
 		List<Employee> result = execute(
 				"""
@@ -118,18 +137,6 @@ public class SqliteEmployeeDatabase extends SqliteDatabase implements EmployeeDa
 		return result.isEmpty() ?
 				Optional.empty()
 				: Optional.of(result.getFirst());
-	}
-
-	@Override
-	public boolean existsEmployee(Employee employee) {
-		return exists(
-				"""
-						SELECT EXISTS (
-						    SELECT 1 FROM employees
-						    WHERE employee_id = ?
-						);
-				""",
-				List.of(employee.id().toString()));
 	}
 
 	@Override
@@ -154,18 +161,6 @@ public class SqliteEmployeeDatabase extends SqliteDatabase implements EmployeeDa
 	}
 
 	@Override
-	public boolean roleExists(Role role) {
-		return exists(
-				"""
-						SELECT EXISTS (
-						    SELECT 1 FROM roles
-						    WHERE name = ?
-						);
-				""",
-				List.of(role.name()));
-	}
-
-	@Override
 	public void registerDepartment(Department department) {
 		execute(
 				"""
@@ -184,17 +179,5 @@ public class SqliteEmployeeDatabase extends SqliteDatabase implements EmployeeDa
 				""",
 				List.of(department.name())
 		);
-	}
-
-	@Override
-	public boolean departmentExists(Department department) {
-		return exists(
-				"""
-						SELECT EXISTS (
-						    SELECT 1 FROM departments
-						    WHERE name = ?
-						);
-				""",
-				List.of(department.name()));
 	}
 }

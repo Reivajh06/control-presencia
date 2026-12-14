@@ -7,27 +7,25 @@ import reivajh06.shiftshaper.domain.model.Role;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface EmployeeDatabase extends AutoCloseable {
+public interface ManagementDatabase {
 
 	void init();
-
-	void registerEmployee(Employee employee);
-
-	void removeEmployee(UUID employeeId);
-
-	Optional<Employee> employee(UUID employeeId);
-
-	boolean existsEmployee(Employee employee);
 
 	void registerRole(Role role);
 
 	void removeRole(Role role);
 
-	boolean roleExists(Role role);
-
 	void registerDepartment(Department department);
 
 	void removeDepartment(Department department);
 
-	boolean departmentExists(Department department);
+	void registerEmployee(Employee employee);
+
+	void removeEmployee(UUID employeeId);
+
+	Optional<Role> role(String roleName);
+
+	Optional<Department> department(String departmentName);
+
+	Optional<Employee> employee(UUID employeeId);
 }

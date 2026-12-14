@@ -1,4 +1,4 @@
-package reivajh06.shiftshaper.adapters;
+package reivajh06.shiftshaper.adapters.sqlite;
 
 import java.sql.ResultSet;
 
