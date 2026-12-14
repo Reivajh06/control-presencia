@@ -14,6 +14,8 @@ public interface RegistrationDatabase {
 
 	void removeAccount(UUID employeeId);
 
+	int accountsRegistered();
+
 	void registerToken(RegistrationToken token);
 
 	void removeToken(String token);

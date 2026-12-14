@@ -23,7 +23,7 @@ public class ManagementApi extends JavalinApi {
 
 	@Override
 	protected void configureEndpoints(JavalinConfig config) {
-		config.staticFiles.add("resources/web", Location.CLASSPATH);
+		config.staticFiles.add("/web", Location.CLASSPATH);
 	}
 
 	@Override

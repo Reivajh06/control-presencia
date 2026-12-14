@@ -7,10 +7,6 @@ import java.util.logging.Logger;
 
 public class EndpointHandler<I, O> {
 
-	public static <I, O> EndpointHandler<I, O> of(EndpointOperator<I, O> operator, Class<I> inputType) {
-		return new EndpointHandler<>(operator, inputType);
-	}
-
 	public static <I, O> EndpointHandler<I, O> of(EndpointOperator<I, O> operator) {
 		return new EndpointHandler<>(operator);
 	}
@@ -31,7 +27,7 @@ public class EndpointHandler<I, O> {
 
 	public void handle(EndpointContext ctx) {
 		try {
-			I input = parseBody(ctx.body());
+			I input = operator.parseInput(ctx.body());
 			O output = operator.run(ctx, input);
 
 			if(output == null) return;
@@ -71,20 +67,6 @@ public class EndpointHandler<I, O> {
 					e.getMessage()
 			));
 		}
-	}
-
-	private I parseBody(String body) {
-		if(inputType == Void.class) return null;
-
-		I input;
-		try {
-			input = JsonHandler.deserialize(body, inputType);
-		} catch(Exception e) {
-			throw new EndpointException(HttpStatus.BAD_REQUEST, "Request body is not valid JSON", e);
-		}
-
-		if(input == null) throw new EndpointException(HttpStatus.BAD_REQUEST, "Request body is required");
-		return input;
 	}
 }
 

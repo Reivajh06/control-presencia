@@ -14,7 +14,7 @@ import java.util.UUID;
 
 public class SqliteRegistrationDatabase extends SqliteDatabase implements RegistrationDatabase {
 
-	private static final String DEFAULT_PATH = "temp/management.db";
+	private static final String DEFAULT_PATH = "temp/registration.db";
 
 	public static SqliteRegistrationDatabase connect() {
 		return new SqliteRegistrationDatabase(DEFAULT_PATH);
@@ -34,27 +34,12 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 				return new Account(
 						UUID.fromString(r.getString("employee_id")),
 						r.getString("username"),
-						UUID.fromString(r.getString("hash_password")),
+						r.getString("hash_password"),
 						AccountRole.valueOf(r.getString("account_role"))
 				);
 
 			} catch (SQLException e) {
 				throw new DatabaseException("Error while retrieving account of username %s".formatted(username), e);
-			}
-		};
-	}
-
-	private static ResultMapper<RegistrationToken> toToken(String token) {
-		return r -> {
-			try {
-				return new RegistrationToken(
-						r.getString("token"),
-						AccountRole.valueOf(r.getString("account_role")),
-						LocalDateTime.parse(r.getString("expiration"))
-				);
-
-			} catch (SQLException e) {
-				throw new DatabaseException("Error while retrieving token %s".formatted(token), e);
 			}
 		};
 	}
@@ -75,11 +60,8 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 		execute(
 				"""
 				CREATE TABLE IF NOT EXISTS tokens (
-				    token        TEXT PRIMARY KEY NOT NULL,
-				    account_role TEXT NOT NULL CHECK (
-				        account_role IN ('ADMIN', 'EMPLOYEE')
-				    ),
-				    expiration   TEXT NOT NULL
+				    token      TEXT PRIMARY KEY NOT NULL,
+				    created_at TEXT NOT NULL
 				);
 				""");
 	}
@@ -98,9 +80,10 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 				List.of(
 						account.employeeId().toString(),
 						account.username(),
-						account.hashPassword().toString(),
+						account.hashPassword(),
 						account.accountRole().toString()
 				));
+
 	}
 
 	@Override
@@ -109,19 +92,28 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 	}
 
 	@Override
+	public int accountsRegistered() {
+		return execute("SELECT COUNT(*) FROM accounts;", List.of(), r -> {
+			try {
+				return r.getInt(1);
+			} catch (SQLException e) {
+				throw new DatabaseException("Error while counting registered accounts", e);
+			}
+		}).getFirst();
+	}
+
+	@Override
 	public void registerToken(RegistrationToken token) {
 		execute(
 				"""
 						INSERT INTO tokens (
 						    token,
-						    account_role,
-						    expiration
-						) VALUES (?, ?, ?);
+						    created_at
+						) VALUES (?, ?);
 				""",
 				List.of(
 						token.value(),
-						token.accountRole().toString(),
-						token.expiration().toString()
+						token.createdAt().toString()
 				));
 	}
 
@@ -154,7 +146,16 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 						WHERE token = ?;
 						""",
 				List.of(token),
-				toToken(token)
+				r -> {
+					try {
+						return new RegistrationToken(
+								r.getString("token"),
+								LocalDateTime.parse(r.getString("created_at"))
+						);
+					} catch (SQLException e) {
+						throw new DatabaseException("Error while retrieving token %s".formatted(token), e);
+					}
+				}
 		);
 
 		return result.isEmpty() ?

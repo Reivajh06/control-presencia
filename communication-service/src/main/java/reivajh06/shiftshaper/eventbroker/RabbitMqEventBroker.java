@@ -38,7 +38,7 @@ public class RabbitMqEventBroker implements EventBroker {
 		this(DEFAULT_PORT, DEFAULT_HOST);
 	}
 
-	public RabbitMqEventBroker deploy() {
+	public void deploy() {
 		ConnectionFactory factory = new ConnectionFactory();
 		factory.setPort(port);
 		factory.setHost(host);
@@ -53,8 +53,6 @@ public class RabbitMqEventBroker implements EventBroker {
 		} catch (TimeoutException e) {
 			throw new CommunicationException("Connection to %s has reached its time limit".formatted(host + ":" + port), e);
 		}
-
-		return this;
 	}
 
 	@Override
