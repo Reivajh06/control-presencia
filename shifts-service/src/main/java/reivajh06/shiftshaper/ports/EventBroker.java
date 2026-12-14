@@ -3,7 +3,7 @@ package reivajh06.shiftshaper.ports;
 import java.util.function.Consumer;
 
 public interface EventBroker extends AutoCloseable {
-
+	
 	void connect();
 
 	void publish(Event event);

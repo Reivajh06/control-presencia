@@ -6,7 +6,8 @@ public enum HttpStatus {
 	FORBIDDEN(403),
 	OK(200),
 	BAD_REQUEST(400),
-	INTERNAL_SERVER_ERROR(500);
+	INTERNAL_SERVER_ERROR(500),
+	CONFLICT(409);
 
 	private final int code;
 

@@ -4,6 +4,7 @@ import reivajh06.shiftshaper.domain.model.Department;
 import reivajh06.shiftshaper.domain.model.Employee;
 import reivajh06.shiftshaper.domain.model.Role;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,4 +29,6 @@ public interface ManagementDatabase {
 	Optional<Department> department(String departmentName);
 
 	Optional<Employee> employee(UUID employeeId);
+
+	List<Role> roles();
 }

@@ -5,7 +5,7 @@ import reivajh06.shiftshaper.eventbroker.RabbitMqEventBroker;
 import reivajh06.shiftshaper.ports.Datalake;
 import reivajh06.shiftshaper.ports.EventBroker;
 
-public class Main {
+public class DatahubEntrypoint {
 
 	public static void main(String[] args) {
 		Datalake datalake = new JsonDatalake("temp/datalake");

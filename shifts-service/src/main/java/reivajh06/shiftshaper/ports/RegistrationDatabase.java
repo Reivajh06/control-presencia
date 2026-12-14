@@ -4,12 +4,15 @@ import reivajh06.shiftshaper.domain.model.Account;
 import reivajh06.shiftshaper.domain.model.RegistrationToken;
 import reivajh06.shiftshaper.domain.model.Session;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface RegistrationDatabase {
 
 	void init();
+
+	List<Account> accounts();
 
 	void registerAccount(Account account);
 

@@ -1,5 +1,6 @@
 package reivajh06.shiftshaper.adapters.sqlite;
 
+import org.jetbrains.annotations.NotNull;
 import reivajh06.shiftshaper.DatabaseException;
 import reivajh06.shiftshaper.domain.model.Account;
 import reivajh06.shiftshaper.domain.model.AccountRole;
@@ -9,6 +10,7 @@ import reivajh06.shiftshaper.ports.RegistrationDatabase;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -78,6 +80,30 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 				        ON DELETE CASCADE
 				);
 				""");
+	}
+
+	@Override
+	public List<Account> accounts() {
+		return execute(
+				"SELECT * FROM accounts",
+				List.of(),
+				toAccount()
+		);
+	}
+
+	private ResultMapper<Account> toAccount() {
+		return r -> {
+			try {
+				return new Account(
+						UUID.fromString(r.getString("account_id")),
+						r.getString("username"),
+						r.getString("hash_password"),
+						AccountRole.valueOf(r.getString("account_role").toUpperCase())
+				);
+			} catch (SQLException e) {
+				throw new DatabaseException("Error while mapping account", e);
+			}
+		};
 	}
 
 	@Override

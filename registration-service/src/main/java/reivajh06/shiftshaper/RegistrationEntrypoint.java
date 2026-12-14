@@ -12,7 +12,7 @@ import reivajh06.shiftshaper.registration.RegistrationApi;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public class Main {
+public class RegistrationEntrypoint {
 
 	public static void main(String[] args) {
 		RegistrationDatabase database = SqliteRegistrationDatabase.connect();

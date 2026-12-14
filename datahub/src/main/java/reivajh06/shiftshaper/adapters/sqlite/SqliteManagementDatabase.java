@@ -2,10 +2,7 @@ package reivajh06.shiftshaper.adapters.sqlite;
 
 import reivajh06.shiftshaper.DatabaseException;
 import reivajh06.shiftshaper.JsonHandler;
-import reivajh06.shiftshaper.domain.model.Contract;
-import reivajh06.shiftshaper.domain.model.Department;
-import reivajh06.shiftshaper.domain.model.Employee;
-import reivajh06.shiftshaper.domain.model.Role;
+import reivajh06.shiftshaper.domain.model.*;
 import reivajh06.shiftshaper.domain.model.schedule.Schedule;
 import reivajh06.shiftshaper.ports.ManagementDatabase;
 
@@ -141,6 +138,27 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 		return result.isEmpty() ?
 				Optional.empty()
 				: Optional.of(result.getFirst());
+	}
+
+	@Override
+	public List<Role> roles() {
+		return execute(
+				"SELECT * FROM roles",
+				List.of(),
+				toRole()
+		);
+	}
+
+	private ResultMapper<Role> toRole() {
+		return r -> {
+			try {
+				return new Role(
+						r.getString("name")
+				);
+			} catch (SQLException e) {
+				throw new DatabaseException("Error while mapping account", e);
+			}
+		};
 	}
 
 	@Override

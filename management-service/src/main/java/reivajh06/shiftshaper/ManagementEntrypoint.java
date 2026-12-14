@@ -6,7 +6,7 @@ import reivajh06.shiftshaper.manager.ManagementApi;
 import reivajh06.shiftshaper.ports.EventBroker;
 import reivajh06.shiftshaper.ports.ManagementDatabase;
 
-public class Main {
+public class ManagementEntrypoint {
 
 	public static void main(String[] args) {
 		ManagementDatabase database = SqliteManagementDatabase.connect();
