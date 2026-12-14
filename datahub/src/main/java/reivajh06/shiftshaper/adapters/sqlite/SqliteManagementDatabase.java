@@ -116,12 +116,18 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 
 	@Override
 	public Optional<Role> role(String roleName) {
-		return Optional.empty();
+		List<Role> result = execute("SELECT * FROM roles WHERE name = ?", List.of(roleName), toRole());
+		return result.isEmpty() ?
+				Optional.empty()
+				: Optional.of(result.getFirst());
 	}
 
 	@Override
 	public Optional<Department> department(String departmentName) {
-		return Optional.empty();
+		List<Department> result = execute("SELECT * FROM departments WHERE name = ?", List.of(departmentName), toDepartment());
+		return result.isEmpty() ?
+				Optional.empty()
+				: Optional.of(result.getFirst());
 	}
 
 	@Override

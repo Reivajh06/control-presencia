@@ -25,8 +25,8 @@ public class DeleteDepartment implements EndpointOperator<Void, Void> {
 	public Void run(EndpointContext ctx, Void input) {
 		String departmentName = ctx.pathParams().get("department_name");
 
-		if(database.role(departmentName).isEmpty()) {
-			throw new EndpointException(HttpStatus.NOT_FOUND, "Role of name %s does not exists".formatted(departmentName));
+		if(database.department(departmentName).isEmpty()) {
+			throw new EndpointException(HttpStatus.NOT_FOUND, "Department of name %s does not exists".formatted(departmentName));
 		}
 
 		Department department = new Department(departmentName);
