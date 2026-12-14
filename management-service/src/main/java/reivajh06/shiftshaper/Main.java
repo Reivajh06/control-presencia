@@ -2,6 +2,7 @@ package reivajh06.shiftshaper;
 
 import reivajh06.shiftshaper.adapters.sqlite.SqliteManagementDatabase;
 import reivajh06.shiftshaper.manager.ManagementApi;
+import reivajh06.shiftshaper.ports.EventBroker;
 import reivajh06.shiftshaper.ports.ManagementDatabase;
 
 public class Main {
@@ -9,6 +10,8 @@ public class Main {
 	public static void main(String[] args) {
 		ManagementDatabase database = SqliteManagementDatabase.connect();
 		database.init();
+
+		EventBroker eventBroker = new Rabbi;
 
 		ManagementApi api = new ManagementApi(database);
 		api.start();

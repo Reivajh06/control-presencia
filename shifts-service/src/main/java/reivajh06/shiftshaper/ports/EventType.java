@@ -9,7 +9,9 @@ public enum EventType {
 	DEPARTMENT_REGISTRATION("department.registered"),
 	DEPARTMENT_REMOVAL("department.removed"),
 	ACCOUNT_REGISTRATION("account.registered"),
-	ACCOUNT_REMOVAL("account.removed");
+	ACCOUNT_REMOVAL("account.removed"),
+	TOKEN_CREATION("token.created"),
+	TOKEN_REMOVAL("token.removed");
 
 	private final String topic;
 

@@ -45,6 +45,8 @@ public class CreateAccount implements EndpointOperator<AccountCreationRequest, V
 		registrationDatabase.registerAccount(account);
 		eventBroker.publish(Event.of(EventType.ACCOUNT_REGISTRATION, account));
 
+		registrationDatabase.removeToken(accountDetails.registrationToken());
+
 		return null;
 	}
 
@@ -68,7 +70,11 @@ public class CreateAccount implements EndpointOperator<AccountCreationRequest, V
 		Optional<RegistrationToken> token = registrationDatabase.token(specifiedToken);
 
 		if(token.isEmpty()) {
-			throw new EndpointException(HttpStatus.FORBIDDEN, "The specified token %s is not valid".formatted(specifiedToken));
+			throw new EndpointException(HttpStatus.NOT_FOUND, "Specified token %s does not exist".formatted(specifiedToken));
+		}
+
+		if(token.get().isExpired()) {
+			throw new EndpointException(HttpStatus.FORBIDDEN, "Specified token %s has expired".formatted(specifiedToken));
 		}
 	}
 }
