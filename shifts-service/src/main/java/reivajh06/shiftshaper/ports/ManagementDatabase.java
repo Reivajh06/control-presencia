@@ -31,4 +31,6 @@ public interface ManagementDatabase {
 	Optional<Employee> employee(UUID employeeId);
 
 	List<Role> roles();
+
+	List<Department> departments();
 }

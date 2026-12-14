@@ -5,9 +5,7 @@ import io.javalin.http.staticfiles.Location;
 import reivajh06.shiftshaper.http.EndpointHandler;
 import reivajh06.shiftshaper.javalin.JavalinApi;
 import reivajh06.shiftshaper.javalin.JavalinEndpointContext;
-import reivajh06.shiftshaper.manager.operators.CreateRole;
-import reivajh06.shiftshaper.manager.operators.DeleteRole;
-import reivajh06.shiftshaper.manager.operators.GetRoles;
+import reivajh06.shiftshaper.manager.operators.*;
 import reivajh06.shiftshaper.ports.EventBroker;
 import reivajh06.shiftshaper.ports.ManagementDatabase;
 
@@ -35,9 +33,13 @@ public class ManagementApi extends JavalinApi {
 		config.staticFiles.add("/web", Location.CLASSPATH);
 
 		config.routes.post("/api/management/role/{role_name}", c -> EndpointHandler.of(new CreateRole(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
-		config.routes.get("/api/management/roles", c -> EndpointHandler.of(new GetRoles(managementDatabase)).handle(JavalinEndpointContext.of(c)));
-		config.routes.delete("/api/management/role/{role_name}", c -> EndpointHandler.of(new DeleteRole(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
+		config.routes.post("/api/management/department/{department_name}", c -> EndpointHandler.of(new CreateDepartment(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 
+		config.routes.get("/api/management/roles", c -> EndpointHandler.of(new GetRoles(managementDatabase)).handle(JavalinEndpointContext.of(c)));
+		config.routes.get("/api/management/departments", c -> EndpointHandler.of(new GetDepartments(managementDatabase)).handle(JavalinEndpointContext.of(c)));
+
+		config.routes.delete("/api/management/role/{role_name}", c -> EndpointHandler.of(new DeleteRole(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
+		config.routes.delete("/api/management/department/{department_name}", c -> EndpointHandler.of(new DeleteDepartment(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 	}
 
 	@Override

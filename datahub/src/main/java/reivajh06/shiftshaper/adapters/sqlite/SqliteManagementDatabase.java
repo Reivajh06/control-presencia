@@ -149,10 +149,31 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 		);
 	}
 
+	@Override
+	public List<Department> departments() {
+		return execute(
+				"SELECT * FROM departments",
+				List.of(),
+				toDepartment()
+		);
+	}
+
 	private ResultMapper<Role> toRole() {
 		return r -> {
 			try {
 				return new Role(
+						r.getString("name")
+				);
+			} catch (SQLException e) {
+				throw new DatabaseException("Error while mapping account", e);
+			}
+		};
+	}
+
+	private ResultMapper<Department> toDepartment() {
+		return r -> {
+			try {
+				return new Department(
 						r.getString("name")
 				);
 			} catch (SQLException e) {
