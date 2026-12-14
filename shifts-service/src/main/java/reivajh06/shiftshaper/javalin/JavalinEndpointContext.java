@@ -30,6 +30,16 @@ public class JavalinEndpointContext implements EndpointContext {
 	}
 
 	@Override
+	public void header(String name, String value) {
+		ctx.header(name, value);
+	}
+
+	@Override
+	public String header(String name) {
+		return ctx.header(name);
+	}
+
+	@Override
 	public String body() {
 		return ctx.body();
 	}

@@ -28,7 +28,7 @@ public class Main {
 			RegistrationToken token = new RegistrationToken(UUID.randomUUID().toString(), LocalDateTime.now());
 			eventBroker.publish(Event.of(EventType.TOKEN_CREATION, token));
 			database.registerToken(token);
-			System.out.println(token);
+			System.out.println(token.value());
 		}
 	}
 }

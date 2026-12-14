@@ -3,6 +3,7 @@ package reivajh06.shiftshaper.registration.operators;
 import reivajh06.shiftshaper.JsonHandler;
 import reivajh06.shiftshaper.ShaEncoder;
 import reivajh06.shiftshaper.domain.model.Account;
+import reivajh06.shiftshaper.domain.model.Session;
 import reivajh06.shiftshaper.http.EndpointContext;
 import reivajh06.shiftshaper.http.EndpointException;
 import reivajh06.shiftshaper.http.EndpointOperator;
@@ -12,10 +13,12 @@ import reivajh06.shiftshaper.ports.EventBroker;
 import reivajh06.shiftshaper.ports.EventType;
 import reivajh06.shiftshaper.ports.RegistrationDatabase;
 import reivajh06.shiftshaper.registration.schemas.LoginRequest;
+import reivajh06.shiftshaper.registration.schemas.LoginResult;
 
 import java.util.Optional;
+import java.util.UUID;
 
-public class Login implements EndpointOperator<LoginRequest, Void> {
+public class Login implements EndpointOperator<LoginRequest, LoginResult> {
 
 	private final RegistrationDatabase database;
 	private final EventBroker eventBroker;
@@ -26,17 +29,23 @@ public class Login implements EndpointOperator<LoginRequest, Void> {
 	}
 
 	@Override
-	public Void run(EndpointContext ctx, LoginRequest input) {
+	public LoginResult run(EndpointContext ctx, LoginRequest input) {
 		Optional<Account> account = database.account(input.username());
 
 		if(account.isEmpty() || !account.get().hashPassword().equals(ShaEncoder.encode(input.password()))) {
 			throw new EndpointException(HttpStatus.NOT_FOUND, "Account of username %s does not exists".formatted(input.username()));
 		}
 
-		ctx.sessionAttribute("username", account.get().username());
-		eventBroker.publish(Event.of(EventType.LOGIN, input));
+		Session session = new Session(
+				UUID.randomUUID().toString(),
+				account.get().id(),
+				account.get().username(),
+				account.get().accountRole()
+		);
+		database.registerSession(session);
+		eventBroker.publish(Event.of(EventType.LOGIN, session));
 
-		return null;
+		return new LoginResult(session.token(), session.role());
 	}
 
 	@Override

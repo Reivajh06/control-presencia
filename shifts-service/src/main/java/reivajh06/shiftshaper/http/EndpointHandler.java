@@ -35,7 +35,7 @@ public class EndpointHandler<I, O> {
 			ctx.setStatus(HttpStatus.OK)
 					.sendResponse(JsonHandler.serialize(output));
 
-			logger.info("Request processed for operator %s ended successfully with error code %s sending DTO %s\n".formatted(
+			logger.info("Request processed for operator %s ended successfully with code %s sending DTO %s\n".formatted(
 					operator.getClass().getName(),
 					HttpStatus.OK,
 					output.getClass().getName()

@@ -10,6 +10,10 @@ public interface EndpointContext {
 
 	Map<String, List<String>> queryParams();
 
+	void header(String name, String value);
+
+	String header(String name);
+
 	String body();
 
 	void invalidateSession();

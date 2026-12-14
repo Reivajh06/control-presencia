@@ -37,6 +37,7 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 				String departmentName = r.getString("department");
 				return new Employee(
 						UUID.fromString(r.getString("employee_id")),
+						UUID.fromString(r.getString("account_id")),
 						r.getString("name"),
 						new Role(r.getString("role")),
 						JsonHandler.deserialize(r.getString("contract"), Contract.class),
@@ -69,6 +70,7 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 				"""
 				CREATE TABLE IF NOT EXISTS employees (
 				    employee_id   TEXT PRIMARY KEY NOT NULL,
+				    account_id    TEXT NOT NULL UNIQUE, -- lives in registration.db, so no foreign key
 				    name          TEXT NOT NULL,
 				    role          TEXT NOT NULL,
 				    department    TEXT,
@@ -91,15 +93,17 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 				"""
 						INSERT INTO employees (
 						    employee_id,
+						    account_id,
 						    name,
 						    role,
 						    department,
 						    contract,
 						    schedule
-						) VALUES (?, ?, ?, ?, ?, ?);
+						) VALUES (?, ?, ?, ?, ?, ?, ?);
 				""",
 				Arrays.asList(
 						employee.id().toString(),
+						employee.accountId().toString(),
 						employee.name(),
 						employee.role().name(),
 						employee.department() == null ? null : employee.department().name(),

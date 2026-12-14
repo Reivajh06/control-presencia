@@ -4,6 +4,7 @@ import reivajh06.shiftshaper.DatabaseException;
 import reivajh06.shiftshaper.domain.model.Account;
 import reivajh06.shiftshaper.domain.model.AccountRole;
 import reivajh06.shiftshaper.domain.model.RegistrationToken;
+import reivajh06.shiftshaper.domain.model.Session;
 import reivajh06.shiftshaper.ports.RegistrationDatabase;
 
 import java.sql.SQLException;
@@ -32,7 +33,7 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 		return r -> {
 			try {
 				return new Account(
-						UUID.fromString(r.getString("employee_id")),
+						UUID.fromString(r.getString("account_id")),
 						r.getString("username"),
 						r.getString("hash_password"),
 						AccountRole.valueOf(r.getString("account_role"))
@@ -46,10 +47,11 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 
 	@Override
 	public void init() {
+		execute("PRAGMA foreign_keys = ON;");
 		execute(
 				"""
 				CREATE TABLE IF NOT EXISTS accounts (
-				    employee_id   TEXT PRIMARY KEY NOT NULL,
+				    account_id    TEXT PRIMARY KEY NOT NULL,
 				    username      TEXT NOT NULL UNIQUE,
 				    hash_password TEXT NOT NULL,
 				    account_role  TEXT NOT NULL CHECK (
@@ -64,6 +66,18 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 				    created_at TEXT NOT NULL
 				);
 				""");
+		execute(
+				"""
+				CREATE TABLE IF NOT EXISTS sessions (
+				    token        TEXT PRIMARY KEY NOT NULL,
+				    account_id   TEXT NOT NULL,
+				    username     TEXT NOT NULL,
+				    account_role TEXT NOT NULL,
+
+				    FOREIGN KEY (account_id) REFERENCES accounts(account_id)
+				        ON DELETE CASCADE
+				);
+				""");
 	}
 
 	@Override
@@ -71,14 +85,14 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 		execute(
 				"""
 						INSERT INTO accounts (
-						    employee_id,
+						    account_id,
 						    username,
 						    hash_password,
 						    account_role
 						) VALUES (?, ?, ?, ?);
 				""",
 				List.of(
-						account.employeeId().toString(),
+						account.id().toString(),
 						account.username(),
 						account.hashPassword(),
 						account.accountRole().toString()
@@ -87,8 +101,8 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 	}
 
 	@Override
-	public void removeAccount(UUID employeeId) {
-		execute("DELETE FROM accounts WHERE employee_id = ?", List.of(employeeId.toString()));
+	public void removeAccount(UUID accountId) {
+		execute("DELETE FROM accounts WHERE account_id = ?", List.of(accountId.toString()));
 	}
 
 	@Override
@@ -154,6 +168,57 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 						);
 					} catch (SQLException e) {
 						throw new DatabaseException("Error while retrieving token %s".formatted(token), e);
+					}
+				}
+		);
+
+		return result.isEmpty() ?
+				Optional.empty()
+				: Optional.of(result.getFirst());
+	}
+
+	@Override
+	public void registerSession(Session session) {
+		execute(
+				"""
+						INSERT INTO sessions (
+						    token,
+						    account_id,
+						    username,
+						    account_role
+						) VALUES (?, ?, ?, ?);
+				""",
+				List.of(
+						session.token(),
+						session.accountId().toString(),
+						session.username(),
+						session.role().toString()
+				));
+	}
+
+	@Override
+	public void removeSession(String token) {
+		execute("DELETE FROM sessions WHERE token = ?", List.of(token));
+	}
+
+	@Override
+	public Optional<Session> session(String token) {
+		List<Session> result = execute(
+				"""
+						SELECT * FROM sessions
+						WHERE token = ?;
+						""",
+				List.of(token),
+				r -> {
+					try {
+						return new Session(
+								r.getString("token"),
+								UUID.fromString(r.getString("account_id")),
+								r.getString("username"),
+								AccountRole.valueOf(r.getString("account_role"))
+						);
+					} catch (SQLException e) {
+						throw new DatabaseException("Error while retrieving session %s".formatted(token), e);
 					}
 				}
 		);
