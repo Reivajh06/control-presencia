@@ -6,7 +6,6 @@ import java.util.UUID;
 
 public record Employee(
 		UUID id,
-		UUID accountId,
 		String name,
 		Role role,
 		Contract contract,
