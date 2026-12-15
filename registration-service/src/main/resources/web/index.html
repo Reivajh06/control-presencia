@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>ShiftShaper · Sign in</title>
+	<link rel="icon" href="img/logo-small.svg">
+	<link rel="stylesheet" href="css/shiftshaper.css">
+	<script src="js/common.js"></script>
+	<script src="js/register.js" defer></script>
+</head>
+<body>
+<div class="auth">
+	<aside class="auth-hero">
+		<div class="logo"><img src="img/logo.svg" alt=""><span>Shift<b>Shaper</b></span></div>
+		<div>
+			<h1>Shape your team's time.</h1>
+			<ul>
+				<li><i data-icon="clock"></i> Check in and out of your shifts</li>
+				<li><i data-icon="calendar"></i> See your weekly schedule at a glance</li>
+				<li><i data-icon="palm"></i> Request days off in two clicks</li>
+				<li><i data-icon="shield"></i> Invite-only accounts</li>
+			</ul>
+		</div>
+		<small>&copy; ShiftShaper</small>
+	</aside>
+
+	<main class="auth-main">
+		<button class="btn icon ghost theme-toggle corner" aria-label="Toggle theme"></button>
+
+		<section class="auth-card card">
+			<form id="setup" class="hidden" autocomplete="off">
+				<span class="badge ok" style="margin-bottom:.8em"><i data-icon="shield"></i> First-time setup</span>
+				<h2>Create the administrator account</h2>
+				<p class="muted">ShiftShaper has no administrator yet. This account manages schedules, requests and invites.</p>
+
+				<div class="alert ok hidden" id="setup-token-box" style="margin-bottom:1.2em">
+					<i data-icon="key"></i>
+					<div style="flex:1">
+						<small>Your setup token (only shown on the server machine):</small>
+						<div class="row between"><code id="setup-token" style="font-size:1.3rem;font-weight:700"></code>
+							<button class="btn" type="button" id="setup-copy"><i data-icon="copy"></i> Copy</button></div>
+					</div>
+				</div>
+				<div class="alert hidden" id="setup-token-hint" style="margin-bottom:1.2em">
+					<i data-icon="key"></i>
+					<small>Find the <b>setup token</b> in the server console, printed when ShiftShaper started for the first time.</small>
+				</div>
+
+				<div class="field">
+					<label for="s-token">Setup token</label>
+					<div class="input-icon"><i data-icon="key"></i><input id="s-token" name="registrationToken" class="mono" required></div>
+				</div>
+				<div class="field">
+					<label for="s-user">Admin username</label>
+					<div class="input-icon"><i data-icon="user"></i><input id="s-user" name="username" required minlength="3" autocomplete="username"></div>
+				</div>
+				<div class="field">
+					<label for="s-pass">Password</label>
+					<div class="input-icon"><i data-icon="lock"></i><input id="s-pass" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
+				</div>
+				<div class="field">
+					<label for="s-pass2">Repeat password</label>
+					<div class="input-icon"><i data-icon="lock"></i><input id="s-pass2" type="password" required minlength="8" autocomplete="new-password"></div>
+				</div>
+				<button class="btn primary block" type="submit"><i data-icon="shield"></i> Create administrator</button>
+			</form>
+
+			<div class="tabs" role="tablist">
+				<button role="tab" aria-selected="true" data-tab="login"><i data-icon="login"></i> Log in</button>
+				<button role="tab" aria-selected="false" data-tab="register"><i data-icon="userPlus"></i> Create account</button>
+			</div>
+
+			<div class="alert hidden" id="demo-hint" style="margin-bottom:1.2em">
+				<i data-icon="key"></i>
+				<small><b>Demo mode.</b> Log in as <b>laura</b> to see the boss view, or any other name (e.g. <b>javier</b>) for the employee view. Any password works.</small>
+			</div>
+			<form id="login" autocomplete="on">
+				<h2>Welcome back</h2>
+				<p class="muted">Log in to see your shifts and check in.</p>
+				<div class="field">
+					<label for="l-user">Username</label>
+					<div class="input-icon"><i data-icon="user"></i><input id="l-user" name="username" required autocomplete="username"></div>
+				</div>
+				<div class="field">
+					<label for="l-pass">Password</label>
+					<div class="input-icon"><i data-icon="lock"></i><input id="l-pass" name="password" type="password" required autocomplete="current-password"></div>
+				</div>
+				<button class="btn primary block" type="submit"><i data-icon="login"></i> Log in</button>
+			</form>
+
+			<form id="register" class="hidden" autocomplete="off">
+				<h2>Join your company</h2>
+				<p class="muted">Use the invite token your manager gave you.</p>
+				<div class="field">
+					<label for="r-token">Invite token</label>
+					<div class="input-icon"><i data-icon="key"></i><input id="r-token" name="registrationToken" class="mono" required placeholder="XXXX-XXXX-XXXX"></div>
+				</div>
+				<div class="field">
+					<label for="r-user">Username</label>
+					<div class="input-icon"><i data-icon="user"></i><input id="r-user" name="username" required minlength="3" autocomplete="username"></div>
+				</div>
+				<div class="field">
+					<label for="r-pass">Password</label>
+					<div class="input-icon"><i data-icon="lock"></i><input id="r-pass" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
+				</div>
+				<div class="field">
+					<label for="r-pass2">Repeat password</label>
+					<div class="input-icon"><i data-icon="lock"></i><input id="r-pass2" type="password" required minlength="8" autocomplete="new-password"></div>
+				</div>
+				<button class="btn primary block" type="submit"><i data-icon="userPlus"></i> Create account</button>
+			</form>
+		</section>
+	</main>
+</div>
+</body>
+</html>

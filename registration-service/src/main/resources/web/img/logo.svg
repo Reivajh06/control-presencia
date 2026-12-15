@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="logo-blue" gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="47" y2="39">
+      <stop stop-color="#2EB6F5"/>
+      <stop offset="1" stop-color="#3869F9"/>
+    </linearGradient>
+    <linearGradient id="logo-mint" gradientUnits="userSpaceOnUse" x1="11" y1="57" x2="53" y2="28">
+      <stop stop-color="#1CC6AC"/>
+      <stop offset="1" stop-color="#45DDCC"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#logo-blue)" d="M43.9 3.6C48.7 2 54.1 4 55.7 8.8C57.3 13.8 54.9 18.8 50.3 20.4C48.1 21.2 46.9 20.8 44.9 20.2C39.7 18.4 35.1 19.6 25.9 22.6C21.9 24 19.9 26.2 20.1 30C20.3 35 25.5 37.2 33.5 39C24.9 39.6 17.1 39 12.1 36.2C7.3 33.6 5.3 30 6.1 24.6C6.9 19 11.1 14 17.3 12Z"/>
+  <path fill="url(#logo-mint)" d="M28.7 29.6C34.5 27.6 39.3 25.8 44.5 26.4C53.1 26.8 58.9 32 57.3 39.6C56.3 46.4 50.7 50.8 42.7 53L17.5 60.4C12.5 61.8 7.5 59.2 6.3 54.6C4.7 49.4 7.5 44.6 12.3 43.2C14.9 42.4 15.5 43.4 18.5 44C23.5 45 26.9 44 34.1 41.8C38.7 40.6 42.3 38.8 41.7 36C41.1 32.8 36.3 31.6 28.7 29.6Z"/>
+  <circle cx="48.9" cy="48.6" r="9.48" fill="#18C8A8" stroke="#FFFFFF" stroke-width="1.24"/>
+  <path d="m44.9 48.2 3 3.2 5.2-5.6" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

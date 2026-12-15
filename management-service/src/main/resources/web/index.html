@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>ShiftShaper</title>
+	<link rel="icon" href="img/logo-small.svg">
+	<link rel="stylesheet" href="css/shiftshaper.css">
+	<script src="js/common.js"></script>
+	<script src="js/api.js"></script>
+	<script src="js/app.js" defer></script>
+</head>
+<body>
+<div class="shell">
+	<aside class="sidebar">
+		<div class="logo"><img src="img/logo-small.svg" alt=""><span>Shift<b>Shaper</b></span></div>
+		<nav class="nav">
+			<div class="group">My work</div>
+			<a href="#/today"><i data-icon="home"></i><span>Today</span></a>
+			<a href="#/calendar"><i data-icon="calendar"></i><span>Calendar</span></a>
+			<a href="#/days-off"><i data-icon="palm"></i><span>My days off</span></a>
+
+			<div class="group admin-only">Management</div>
+			<a class="admin-only" href="#/team"><i data-icon="users"></i><span>Team</span></a>
+			<a class="admin-only" href="#/inbox"><i data-icon="inbox"></i><span>Inbox</span><b class="count hidden" id="inbox-count"></b></a>
+			<a class="admin-only" href="#/tokens"><i data-icon="key"></i><span>Invite tokens</span></a>
+			<a class="admin-only" href="#/settings"><i data-icon="settings"></i><span>Settings</span></a>
+		</nav>
+		<button class="btn ghost" id="logout"><i data-icon="logout"></i><span>Log out</span></button>
+	</aside>
+
+	<main class="main">
+		<header class="topbar">
+			<h1 id="view-title"></h1>
+			<div class="row">
+				<button class="btn icon ghost theme-toggle" aria-label="Toggle theme"></button>
+				<details class="status-menu">
+					<summary class="user-chip" aria-label="Your status">
+						<span class="avatar-wrap"><span class="avatar" id="me-avatar"></span><span class="dot" id="me-dot"></span></span>
+						<span><span id="me-name"></span><br><small class="muted" id="me-status"></small></span>
+					</summary>
+					<div class="menu" id="status-menu"></div>
+				</details>
+			</div>
+		</header>
+		<div id="shift-banner"></div>
+		<section id="view"></section>
+	</main>
+</div>
+
+<dialog id="dlg">
+	<div class="dlg-head"><h2 id="dlg-title"></h2><button class="btn icon ghost" onclick="dlg.close()" aria-label="Close"><i data-icon="x"></i></button></div>
+	<div class="dlg-body" id="dlg-body"></div>
+	<div class="dlg-foot" id="dlg-foot"></div>
+</dialog>
+</body>
+</html>
