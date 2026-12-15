@@ -32,12 +32,12 @@ public class EndpointHandler<I, O> {
 
 			if(output == null) return;
 
-			ctx.setStatus(HttpStatus.OK)
+			ctx.setStatus(operator.successCode())
 					.sendResponse(JsonHandler.serialize(output));
 
 			logger.info("Request processed for operator %s ended successfully with code %s sending DTO %s\n".formatted(
 					operator.getClass().getName(),
-					HttpStatus.OK,
+					operator.successCode(),
 					output.getClass().getName()
 			));
 

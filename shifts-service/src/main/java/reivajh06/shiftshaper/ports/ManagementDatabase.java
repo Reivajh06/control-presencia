@@ -33,4 +33,6 @@ public interface ManagementDatabase {
 	List<Role> roles();
 
 	List<Department> departments();
+
+	List<Employee> employees();
 }

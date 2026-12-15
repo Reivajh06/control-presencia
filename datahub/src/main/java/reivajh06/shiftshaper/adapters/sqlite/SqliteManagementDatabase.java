@@ -28,25 +28,6 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 		super(databasePath);
 	}
 
-	private static ResultMapper<Employee> toEmployee(UUID employeeId) {
-		return r -> {
-			try {
-				String departmentName = r.getString("department");
-				return new Employee(
-						UUID.fromString(r.getString("employee_id")),
-						r.getString("name"),
-						new Role(r.getString("role")),
-						JsonHandler.deserialize(r.getString("contract"), Contract.class),
-						JsonHandler.deserialize(r.getString("schedule"), Schedule.class),
-						departmentName == null ? null : new Department(departmentName)
-				);
-
-			} catch (SQLException e) {
-				throw new DatabaseException("Error while retrieving employee of id %s".formatted(employeeId), e);
-			}
-		};
-	}
-
 	@Override
 	public void init() {
 		execute("PRAGMA foreign_keys = ON;");
@@ -93,7 +74,13 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 						    department,
 						    contract,
 						    schedule
-						) VALUES (?, ?, ?, ?, ?, ?);
+						) VALUES (?, ?, ?, ?, ?, ?)
+						ON CONFLICT (employee_id) DO UPDATE SET
+						    name = excluded.name,
+						    role = excluded.role,
+						    department = excluded.department,
+						    contract = excluded.contract,
+						    schedule = excluded.schedule;
 				""",
 				Arrays.asList(
 						employee.id().toString(),
@@ -134,7 +121,7 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 						WHERE employee_id = ?;
 						""",
 				List.of(employeeId.toString()),
-				toEmployee(employeeId)
+				toEmployee()
 		);
 
 		return result.isEmpty() ?
@@ -142,22 +129,23 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 				: Optional.of(result.getFirst());
 	}
 
-	@Override
-	public List<Role> roles() {
-		return execute(
-				"SELECT * FROM roles",
-				List.of(),
-				toRole()
-		);
-	}
+	private static ResultMapper<Employee> toEmployee() {
+		return r -> {
+			try {
+				String departmentName = r.getString("department");
+				return new Employee(
+						UUID.fromString(r.getString("employee_id")),
+						r.getString("name"),
+						new Role(r.getString("role")),
+						JsonHandler.deserialize(r.getString("contract"), Contract.class),
+						JsonHandler.deserialize(r.getString("schedule"), Schedule.class),
+						departmentName == null ? null : new Department(departmentName)
+				);
 
-	@Override
-	public List<Department> departments() {
-		return execute(
-				"SELECT * FROM departments",
-				List.of(),
-				toDepartment()
-		);
+			} catch (SQLException e) {
+				throw new DatabaseException("Error while retrieving employee", e);
+			}
+		};
 	}
 
 	private ResultMapper<Role> toRole() {
@@ -224,5 +212,24 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 				""",
 				List.of(department.name())
 		);
+	}
+
+	private <R> List<R> tableContent(String tableName, ResultMapper<R> mapper) {
+		return execute("SELECT * FROM " + tableName, List.of(), mapper);
+	}
+
+	@Override
+	public List<Role> roles() {
+		return tableContent("roles", toRole());
+	}
+
+	@Override
+	public List<Department> departments() {
+		return tableContent("departments", toDepartment());
+	}
+
+	@Override
+	public List<Employee> employees() {
+		return tableContent("employees", toEmployee());
 	}
 }

@@ -36,6 +36,7 @@ public class ManagementApi extends JavalinApi {
 		config.routes.post("/api/management/department/{department_name}", c -> EndpointHandler.of(new CreateDepartment(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 		config.routes.put("/api/management/employee/{account_id}",  c -> EndpointHandler.of(new AssignEmployee(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 
+		config.routes.get("/api/management/employees", c -> EndpointHandler.of(new GetEmployees(managementDatabase)).handle(JavalinEndpointContext.of(c)));
 		config.routes.get("/api/management/roles", c -> EndpointHandler.of(new GetRoles(managementDatabase)).handle(JavalinEndpointContext.of(c)));
 		config.routes.get("/api/management/departments", c -> EndpointHandler.of(new GetDepartments(managementDatabase)).handle(JavalinEndpointContext.of(c)));
 

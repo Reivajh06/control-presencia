@@ -1,7 +1,9 @@
 package reivajh06.shiftshaper;
 
 import com.google.gson.*;
+import reivajh06.shiftshaper.ports.Datalake;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
@@ -12,6 +14,8 @@ public class JsonHandler {
 			.registerTypeAdapter(LocalDateTime.class, (JsonDeserializer<LocalDateTime>) (json, t, j) -> LocalDateTime.parse(json.getAsString()))
 			.registerTypeAdapter(LocalTime.class, (JsonSerializer<LocalTime>) (ts, t, j) -> new JsonPrimitive(ts.toString()))
 			.registerTypeAdapter(LocalTime.class, (JsonDeserializer<LocalTime>)(json, t, j) -> LocalTime.parse(json.getAsString()))
+			.registerTypeAdapter(Duration.class, (JsonSerializer<Duration>)(d, t, j) -> new JsonPrimitive(d.toString()))
+			.registerTypeAdapter(Duration.class, (JsonDeserializer<Duration>)(json, t, j) -> Duration.parse(json.getAsString()))
 			.create();
 
 	public static String serialize(Object object) {

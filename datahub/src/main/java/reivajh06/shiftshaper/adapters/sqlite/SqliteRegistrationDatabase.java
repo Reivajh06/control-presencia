@@ -1,6 +1,5 @@
 package reivajh06.shiftshaper.adapters.sqlite;
 
-import org.jetbrains.annotations.NotNull;
 import reivajh06.shiftshaper.DatabaseException;
 import reivajh06.shiftshaper.domain.model.Account;
 import reivajh06.shiftshaper.domain.model.AccountRole;
@@ -10,7 +9,6 @@ import reivajh06.shiftshaper.ports.RegistrationDatabase;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
