@@ -1,11 +1,11 @@
 package reivajh06.shiftshaper.adapters.sqlite;
 
 import reivajh06.shiftshaper.DatabaseException;
-import reivajh06.shiftshaper.domain.model.Account;
-import reivajh06.shiftshaper.domain.model.AccountRole;
-import reivajh06.shiftshaper.domain.model.RegistrationToken;
-import reivajh06.shiftshaper.domain.model.Session;
-import reivajh06.shiftshaper.ports.RegistrationDatabase;
+import reivajh06.shiftshaper.architecture.domain.model.Account;
+import reivajh06.shiftshaper.architecture.domain.model.AccountRole;
+import reivajh06.shiftshaper.architecture.domain.model.RegistrationToken;
+import reivajh06.shiftshaper.architecture.domain.model.Session;
+import reivajh06.shiftshaper.architecture.ports.RegistrationDatabase;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -29,18 +29,17 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 		super(databasePath);
 	}
 
-	private static ResultMapper<Account> toAccount(String username) {
+	private ResultMapper<Account> toAccount() {
 		return r -> {
 			try {
 				return new Account(
 						UUID.fromString(r.getString("account_id")),
 						r.getString("username"),
 						r.getString("hash_password"),
-						AccountRole.valueOf(r.getString("account_role"))
+						AccountRole.valueOf(r.getString("account_role").toUpperCase())
 				);
-
 			} catch (SQLException e) {
-				throw new DatabaseException("Error while retrieving account of username %s".formatted(username), e);
+				throw new DatabaseException("Error while mapping account", e);
 			}
 		};
 	}
@@ -87,21 +86,6 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 				List.of(),
 				toAccount()
 		);
-	}
-
-	private ResultMapper<Account> toAccount() {
-		return r -> {
-			try {
-				return new Account(
-						UUID.fromString(r.getString("account_id")),
-						r.getString("username"),
-						r.getString("hash_password"),
-						AccountRole.valueOf(r.getString("account_role").toUpperCase())
-				);
-			} catch (SQLException e) {
-				throw new DatabaseException("Error while mapping account", e);
-			}
-		};
 	}
 
 	@Override
@@ -168,7 +152,23 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 						WHERE username = ?;
 						""",
 				List.of(username),
-				toAccount(username)
+				toAccount()
+		);
+
+		return result.isEmpty() ?
+				Optional.empty()
+				: Optional.of(result.getFirst());
+	}
+
+	@Override
+	public Optional<Account> accountById(UUID accountId) {
+		List<Account> result = execute(
+				"""
+						SELECT * FROM accounts
+						WHERE account_id = ?;
+						""",
+				List.of(accountId),
+				toAccount()
 		);
 
 		return result.isEmpty() ?

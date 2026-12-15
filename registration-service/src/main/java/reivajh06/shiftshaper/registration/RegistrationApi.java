@@ -2,12 +2,17 @@ package reivajh06.shiftshaper.registration;
 
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.staticfiles.Location;
-import reivajh06.shiftshaper.http.EndpointHandler;
-import reivajh06.shiftshaper.javalin.JavalinApi;
-import reivajh06.shiftshaper.javalin.JavalinEndpointContext;
-import reivajh06.shiftshaper.ports.EventBroker;
-import reivajh06.shiftshaper.ports.RegistrationDatabase;
-import reivajh06.shiftshaper.registration.operators.*;
+import reivajh06.shiftshaper.infrastructure.http.EndpointHandler;
+import reivajh06.shiftshaper.infrastructure.javalin.JavalinApi;
+import reivajh06.shiftshaper.infrastructure.javalin.JavalinEndpointContext;
+import reivajh06.shiftshaper.architecture.ports.EventBroker;
+import reivajh06.shiftshaper.architecture.ports.RegistrationDatabase;
+import reivajh06.shiftshaper.registration.operators.delete.DeleteAccount;
+import reivajh06.shiftshaper.registration.operators.get.GetAccounts;
+import reivajh06.shiftshaper.registration.operators.post.CreateAccount;
+import reivajh06.shiftshaper.registration.operators.post.GenerateToken;
+import reivajh06.shiftshaper.registration.operators.post.Login;
+import reivajh06.shiftshaper.registration.operators.post.Logout;
 
 public class RegistrationApi extends JavalinApi {
 
@@ -38,6 +43,8 @@ public class RegistrationApi extends JavalinApi {
 		config.routes.post("/api/registration/logout", c -> EndpointHandler.of(new Logout(registrationDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 
 		config.routes.get("/api/registration/accounts", c -> EndpointHandler.of(new GetAccounts(registrationDatabase)).handle(JavalinEndpointContext.of(c)));
+
+		config.routes.delete("/api/registration/account/{account_id}", c -> EndpointHandler.of(new DeleteAccount(registrationDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 	}
 
 	@Override

@@ -1,10 +1,10 @@
 package reivajh06.shiftshaper.adapters;
 
 import reivajh06.shiftshaper.DatalakeException;
-import reivajh06.shiftshaper.JsonHandler;
-import reivajh06.shiftshaper.ports.Datalake;
-import reivajh06.shiftshaper.ports.Event;
-import reivajh06.shiftshaper.ports.EventType;
+import reivajh06.shiftshaper.infrastructure.JsonHandler;
+import reivajh06.shiftshaper.architecture.ports.Datalake;
+import reivajh06.shiftshaper.architecture.events.Event;
+import reivajh06.shiftshaper.architecture.events.EventType;
 
 import java.io.File;
 import java.io.IOException;

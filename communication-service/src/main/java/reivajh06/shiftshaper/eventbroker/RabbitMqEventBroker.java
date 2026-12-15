@@ -5,9 +5,9 @@ import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
 import com.rabbitmq.client.MessageProperties;
-import reivajh06.shiftshaper.JsonHandler;
-import reivajh06.shiftshaper.ports.Event;
-import reivajh06.shiftshaper.ports.EventBroker;
+import reivajh06.shiftshaper.infrastructure.JsonHandler;
+import reivajh06.shiftshaper.architecture.events.Event;
+import reivajh06.shiftshaper.architecture.ports.EventBroker;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

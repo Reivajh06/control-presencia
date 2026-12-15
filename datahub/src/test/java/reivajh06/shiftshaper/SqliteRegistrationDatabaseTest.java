@@ -3,9 +3,9 @@ package reivajh06.shiftshaper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import reivajh06.shiftshaper.adapters.sqlite.SqliteRegistrationDatabase;
-import reivajh06.shiftshaper.domain.model.Account;
-import reivajh06.shiftshaper.domain.model.AccountRole;
-import reivajh06.shiftshaper.domain.model.Session;
+import reivajh06.shiftshaper.architecture.domain.model.Account;
+import reivajh06.shiftshaper.architecture.domain.model.AccountRole;
+import reivajh06.shiftshaper.architecture.domain.model.Session;
 
 import java.nio.file.Path;
 import java.util.UUID;

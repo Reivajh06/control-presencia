@@ -1,12 +1,12 @@
 package reivajh06.shiftshaper;
 
 import reivajh06.shiftshaper.adapters.sqlite.SqliteRegistrationDatabase;
-import reivajh06.shiftshaper.domain.model.RegistrationToken;
+import reivajh06.shiftshaper.architecture.domain.model.RegistrationToken;
+import reivajh06.shiftshaper.architecture.events.Event;
+import reivajh06.shiftshaper.architecture.events.EventType;
+import reivajh06.shiftshaper.architecture.ports.EventBroker;
+import reivajh06.shiftshaper.architecture.ports.RegistrationDatabase;
 import reivajh06.shiftshaper.eventbroker.RabbitMqEventBroker;
-import reivajh06.shiftshaper.ports.Event;
-import reivajh06.shiftshaper.ports.EventBroker;
-import reivajh06.shiftshaper.ports.EventType;
-import reivajh06.shiftshaper.ports.RegistrationDatabase;
 import reivajh06.shiftshaper.registration.RegistrationApi;
 
 import java.time.LocalDateTime;
@@ -30,5 +30,8 @@ public class RegistrationEntrypoint {
 			database.registerToken(token);
 			System.out.println(token.value());
 		}
+
+		EventHandler eventHandler = new EventHandler(database, eventBroker);
+		eventHandler.setupSubscriptions();
 	}
 }

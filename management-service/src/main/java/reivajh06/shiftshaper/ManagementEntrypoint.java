@@ -3,8 +3,8 @@ package reivajh06.shiftshaper;
 import reivajh06.shiftshaper.adapters.sqlite.SqliteManagementDatabase;
 import reivajh06.shiftshaper.eventbroker.RabbitMqEventBroker;
 import reivajh06.shiftshaper.manager.ManagementApi;
-import reivajh06.shiftshaper.ports.EventBroker;
-import reivajh06.shiftshaper.ports.ManagementDatabase;
+import reivajh06.shiftshaper.architecture.ports.EventBroker;
+import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 
 public class ManagementEntrypoint {
 

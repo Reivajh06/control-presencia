@@ -2,12 +2,20 @@ package reivajh06.shiftshaper.manager;
 
 import io.javalin.config.JavalinConfig;
 import io.javalin.http.staticfiles.Location;
-import reivajh06.shiftshaper.http.EndpointHandler;
-import reivajh06.shiftshaper.javalin.JavalinApi;
-import reivajh06.shiftshaper.javalin.JavalinEndpointContext;
-import reivajh06.shiftshaper.manager.operators.*;
-import reivajh06.shiftshaper.ports.EventBroker;
-import reivajh06.shiftshaper.ports.ManagementDatabase;
+import reivajh06.shiftshaper.infrastructure.http.EndpointHandler;
+import reivajh06.shiftshaper.infrastructure.javalin.JavalinApi;
+import reivajh06.shiftshaper.infrastructure.javalin.JavalinEndpointContext;
+import reivajh06.shiftshaper.manager.operators.delete.DeleteEmployee;
+import reivajh06.shiftshaper.manager.operators.delete.DeleteDepartment;
+import reivajh06.shiftshaper.manager.operators.delete.DeleteRole;
+import reivajh06.shiftshaper.manager.operators.get.GetDepartments;
+import reivajh06.shiftshaper.manager.operators.get.GetEmployees;
+import reivajh06.shiftshaper.manager.operators.get.GetRoles;
+import reivajh06.shiftshaper.manager.operators.post.AssignEmployee;
+import reivajh06.shiftshaper.manager.operators.post.CreateDepartment;
+import reivajh06.shiftshaper.manager.operators.post.CreateRole;
+import reivajh06.shiftshaper.architecture.ports.EventBroker;
+import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 
 public class ManagementApi extends JavalinApi {
 
@@ -40,6 +48,7 @@ public class ManagementApi extends JavalinApi {
 		config.routes.get("/api/management/roles", c -> EndpointHandler.of(new GetRoles(managementDatabase)).handle(JavalinEndpointContext.of(c)));
 		config.routes.get("/api/management/departments", c -> EndpointHandler.of(new GetDepartments(managementDatabase)).handle(JavalinEndpointContext.of(c)));
 
+		config.routes.delete("/api/management/employee/{employee_id}", c -> EndpointHandler.of(new DeleteEmployee(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 		config.routes.delete("/api/management/role/{role_name}", c -> EndpointHandler.of(new DeleteRole(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 		config.routes.delete("/api/management/department/{department_name}", c -> EndpointHandler.of(new DeleteDepartment(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 	}

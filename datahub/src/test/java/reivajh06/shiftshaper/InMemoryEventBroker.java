@@ -1,7 +1,8 @@
 package reivajh06.shiftshaper;
 
-import reivajh06.shiftshaper.ports.Event;
-import reivajh06.shiftshaper.ports.EventBroker;
+import reivajh06.shiftshaper.architecture.events.Event;
+import reivajh06.shiftshaper.architecture.ports.EventBroker;
+import reivajh06.shiftshaper.infrastructure.JsonHandler;
 
 import java.util.ArrayList;
 import java.util.List;

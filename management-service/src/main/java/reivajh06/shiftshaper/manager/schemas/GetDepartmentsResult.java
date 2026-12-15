@@ -1,6 +1,6 @@
 package reivajh06.shiftshaper.manager.schemas;
 
-import reivajh06.shiftshaper.domain.model.Department;
+import reivajh06.shiftshaper.architecture.domain.model.Department;
 
 import java.util.List;
 

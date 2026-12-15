@@ -1,6 +1,6 @@
 package reivajh06.shiftshaper.registration.schemas;
 
-import reivajh06.shiftshaper.domain.model.Account;
+import reivajh06.shiftshaper.architecture.domain.model.Account;
 
 import java.util.List;
 
