@@ -80,7 +80,8 @@ async function act(promise, okMsg) {
 	const { role, username } = session.account();
 	[me, settings] = await Promise.all([
 		api("GET", "/api/me").catch(() => ({ id: null, name: username || "You", username, role, department: null, contract: blankContract(), schedule: { workDays: [] } })),
-		api("GET", "/api/settings").catch(() => ({ warningWindowMinutes: 10, departments: [] })),
+		api("GET", "/api/management/tolerance").then(r => ({ warningWindowMinutes: r.toleranceMinutes, departments: [] }))
+			.catch(() => ({ warningWindowMinutes: 10, departments: [] })),
 	]);
 	// shortcut: /api/me doesn't exist yet, so find our account by username and our employee profile by id; drop once it does
 	if (!me.id) {
@@ -512,7 +513,7 @@ const VIEWS = {
 				if (confirm(`Remove the ${NAMED_LISTS[key].one} "${b.dataset.name}"?`)) listAction(key, "DELETE", b.dataset.name, `${NAMED_LISTS[key].title.slice(0, -1)} removed`);
 			});
 			viewEl.querySelector("#save").onclick = async () => {
-				if (await act(api("PUT", "/api/settings", draft), "Settings saved")) Object.assign(settings, structuredClone(draft));
+				if (await act(api("POST", "/api/management/tolerance", { toleranceMinutes: draft.warningWindowMinutes }), "Settings saved")) Object.assign(settings, structuredClone(draft));
 			};
 			viewEl.querySelector("#t-new").onclick = () => openTemplate(null, draw);
 			viewEl.querySelectorAll("[data-t-edit]").forEach(b => b.onclick = () => openTemplate(templates.find(t => t.id === b.dataset.tEdit), draw));

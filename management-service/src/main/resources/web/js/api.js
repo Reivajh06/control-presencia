@@ -18,7 +18,8 @@
 //   POST   /api/registration/token -> {token: {value, createdAt}}   (admin; served by registration-service, no list endpoint)
 //   GET    /api/management/roles | /departments   -> {roles:[{name}]} | {departments:[{name}]}   (admin)
 //   POST | DELETE /api/management/role/{name} | /department/{name}   (admin; role names are stored lowercase)
-//   GET    /api/settings | PUT /api/settings {warningWindowMinutes, departments[]}
+//   GET    /api/management/tolerance -> {toleranceMinutes}   (falls back to 10 min if unreachable)
+//   POST   /api/management/tolerance {toleranceMinutes}   (admin; > 0; in memory, back to 10 on restart)
 //   GET    /api/templates                  -> ShiftTemplate[]   (admin)
 //   POST   /api/templates | PUT /api/templates/{id}   ShiftTemplate without id   (admin)
 //   DELETE /api/templates/{id}             (admin; days already using it keep their shifts)
@@ -60,6 +61,7 @@ async function api(method, path, body) {
 // management speaks java.time as ISO strings: LocalDateTime "2026-01-01T00:00", LocalTime "09:00", Duration "PT8H"
 const minutes = hhmm => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 const hhmm = mins => `${String(Math.floor(mins / 60) % 24).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+const isoMinutes = iso => { const [, h = 0, m = 0] = /PT(?:(\d+)H)?(?:(\d+)M)?/.exec(iso).map(x => +x || 0); return h * 60 + m; }; // Duration "PT1H30M" -> 90
 const toApiProfile = ({ contract, schedule, ...rest }) => ({
 	...rest,
 	contract: { ...contract, start: `${contract.start}T00:00`, end: `${contract.end}T00:00` },
@@ -72,8 +74,7 @@ const fromApiProfile = ({ contract, schedule, ...rest }) => ({
 	...rest,
 	contract: contract && { ...contract, start: String(contract.start).slice(0, 10), end: String(contract.end).slice(0, 10) },
 	schedule: schedule && { workDays: schedule.workDays.map(({ day, shifts }) => ({ day, shifts: shifts.flatMap(s => s.timeSlots.map(({ start, duration }) => {
-		const [, h = 0, m = 0] = /PT(?:(\d+)H)?(?:(\d+)M)?/.exec(duration).map(x => +x || 0);
-		return { start: start.slice(0, 5), end: hhmm(minutes(start) + h * 60 + m) };
+		return { start: start.slice(0, 5), end: hhmm(minutes(start) + isoMinutes(duration)) };
 	})) })) },
 });
 
@@ -170,8 +171,8 @@ async function mockApi(method, path, body) {
 		case "POST /api/templates": { const t = { ...body, id: "t" + Date.now() }; db.templates.push(t); return clone(t); }
 		case "PUT /api/templates/:id": Object.assign(db.templates.find(t => t.id === id), body); return null;
 		case "DELETE /api/templates/:id": db.templates = db.templates.filter(t => t.id !== id); return null;
-		case "GET /api/settings": return clone(db.settings);
-		case "PUT /api/settings": Object.assign(db.settings, body); return null;
+		case "GET /api/management/tolerance": return { toleranceMinutes: db.settings.warningWindowMinutes };
+		case "POST /api/management/tolerance": db.settings.warningWindowMinutes = body.toleranceMinutes; return null;
 		case "POST /api/logout": return null;
 	}
 	throw new Error(`Mock: no route for ${method} ${path}`);

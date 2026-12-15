@@ -14,7 +14,8 @@ public enum EventType {
 	TOKEN_REMOVAL("token.removed"),
 	LOGIN("account.login"),
 	LOGOUT("account.logout"),
-	CLOCK_IN("employee.clock_in");
+	CLOCK_IN("employee.clock_in"),
+	TOLERANCE_CHANGED("tolerance.changed");
 
 	private final String topic;
 
