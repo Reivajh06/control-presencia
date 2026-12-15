@@ -1,9 +1,9 @@
 package reivajh06.shiftshaper;
 
-import reivajh06.shiftshaper.adapters.JsonDatalake;
-import reivajh06.shiftshaper.eventbroker.RabbitMqEventBroker;
 import reivajh06.shiftshaper.architecture.ports.Datalake;
 import reivajh06.shiftshaper.architecture.ports.EventBroker;
+import reivajh06.shiftshaper.eventbroker.RabbitMqEventBroker;
+import reivajh06.shiftshaper.infrastructure.datalake.JsonDatalake;
 
 public class DatahubEntrypoint {
 

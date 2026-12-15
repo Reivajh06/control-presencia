@@ -1,4 +1,6 @@
-package reivajh06.shiftshaper.infrastructure.http;
+package reivajh06.shiftshaper.infrastructure.exceptions;
+
+import reivajh06.shiftshaper.infrastructure.http.HttpStatus;
 
 public class EndpointException extends RuntimeException {
 

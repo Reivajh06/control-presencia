@@ -1,6 +1,6 @@
 package reivajh06.shiftshaper;
 
-import reivajh06.shiftshaper.adapters.sqlite.SqliteManagementDatabase;
+import reivajh06.shiftshaper.manager.database.SqliteManagementDatabase;
 import reivajh06.shiftshaper.eventbroker.RabbitMqEventBroker;
 import reivajh06.shiftshaper.manager.AssistanceTolerance;
 import reivajh06.shiftshaper.manager.ManagementApi;

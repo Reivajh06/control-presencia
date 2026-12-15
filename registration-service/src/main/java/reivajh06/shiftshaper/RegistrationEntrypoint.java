@@ -1,6 +1,7 @@
 package reivajh06.shiftshaper;
 
-import reivajh06.shiftshaper.adapters.sqlite.SqliteRegistrationDatabase;
+import reivajh06.shiftshaper.registration.EventHandler;
+import reivajh06.shiftshaper.registration.database.SqliteRegistrationDatabase;
 import reivajh06.shiftshaper.architecture.domain.model.RegistrationToken;
 import reivajh06.shiftshaper.architecture.events.Event;
 import reivajh06.shiftshaper.architecture.events.EventType;

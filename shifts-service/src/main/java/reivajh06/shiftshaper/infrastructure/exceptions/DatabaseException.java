@@ -1,4 +1,4 @@
-package reivajh06.shiftshaper;
+package reivajh06.shiftshaper.infrastructure.exceptions;
 
 public class DatabaseException extends RuntimeException {
 

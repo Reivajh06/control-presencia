@@ -5,7 +5,7 @@ import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.architecture.ports.EventBroker;
 import reivajh06.shiftshaper.infrastructure.JsonHandler;
 import reivajh06.shiftshaper.infrastructure.http.EndpointContext;
-import reivajh06.shiftshaper.infrastructure.http.EndpointException;
+import reivajh06.shiftshaper.infrastructure.exceptions.EndpointException;
 import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
 import reivajh06.shiftshaper.infrastructure.http.HttpStatus;
 import reivajh06.shiftshaper.manager.AssistanceTolerance;

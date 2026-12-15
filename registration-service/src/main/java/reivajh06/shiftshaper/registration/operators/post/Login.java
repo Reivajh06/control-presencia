@@ -5,7 +5,7 @@ import reivajh06.shiftshaper.infrastructure.ShaEncoder;
 import reivajh06.shiftshaper.architecture.domain.model.Account;
 import reivajh06.shiftshaper.architecture.domain.model.Session;
 import reivajh06.shiftshaper.infrastructure.http.EndpointContext;
-import reivajh06.shiftshaper.infrastructure.http.EndpointException;
+import reivajh06.shiftshaper.infrastructure.exceptions.EndpointException;
 import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
 import reivajh06.shiftshaper.infrastructure.http.HttpStatus;
 import reivajh06.shiftshaper.architecture.events.Event;

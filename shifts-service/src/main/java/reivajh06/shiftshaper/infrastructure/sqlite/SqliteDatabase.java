@@ -1,6 +1,7 @@
-package reivajh06.shiftshaper.adapters.sqlite;
+package reivajh06.shiftshaper.infrastructure.sqlite;
 
-import reivajh06.shiftshaper.DatabaseException;
+
+import reivajh06.shiftshaper.infrastructure.exceptions.DatabaseException;
 
 import java.io.File;
 import java.io.IOException;

@@ -1,4 +1,4 @@
-package reivajh06.shiftshaper;
+package reivajh06.shiftshaper.registration;
 
 import reivajh06.shiftshaper.architecture.domain.model.Account;
 import reivajh06.shiftshaper.architecture.domain.model.Employee;

@@ -15,7 +15,9 @@ public class GetAccounts implements EndpointOperator<Void, AccountsResponse> {
 
 	@Override
 	public AccountsResponse run(EndpointContext ctx, Void input) {
-		return new AccountsResponse(database.accounts());
+		return new AccountsResponse(database.accounts().stream()
+				.map(a -> new AccountsResponse.AccountSummary(a.id(), a.username(), a.accountRole()))
+				.toList());
 	}
 
 	@Override

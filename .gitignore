@@ -1,6 +1,7 @@
 ### Build & Binaries ###
 target/
 .claude
+scripts
 out/
 build/
 bin/

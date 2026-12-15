@@ -1,5 +1,7 @@
 package reivajh06.shiftshaper.infrastructure.http;
 
+import reivajh06.shiftshaper.infrastructure.exceptions.EndpointException;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;

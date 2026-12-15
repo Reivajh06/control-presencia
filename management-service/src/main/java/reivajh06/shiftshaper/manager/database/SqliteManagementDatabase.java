@@ -1,10 +1,12 @@
-package reivajh06.shiftshaper.adapters.sqlite;
+package reivajh06.shiftshaper.manager.database;
 
-import reivajh06.shiftshaper.DatabaseException;
+import reivajh06.shiftshaper.infrastructure.exceptions.DatabaseException;
 import reivajh06.shiftshaper.architecture.domain.model.*;
 import reivajh06.shiftshaper.infrastructure.JsonHandler;
 import reivajh06.shiftshaper.architecture.domain.model.schedule.Schedule;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
+import reivajh06.shiftshaper.infrastructure.sqlite.ResultMapper;
+import reivajh06.shiftshaper.infrastructure.sqlite.SqliteDatabase;
 
 import java.sql.SQLException;
 import java.util.Arrays;

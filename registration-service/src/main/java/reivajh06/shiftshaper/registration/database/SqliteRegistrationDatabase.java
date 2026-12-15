@@ -1,11 +1,13 @@
-package reivajh06.shiftshaper.adapters.sqlite;
+package reivajh06.shiftshaper.registration.database;
 
-import reivajh06.shiftshaper.DatabaseException;
+import reivajh06.shiftshaper.infrastructure.exceptions.DatabaseException;
 import reivajh06.shiftshaper.architecture.domain.model.Account;
 import reivajh06.shiftshaper.architecture.domain.model.AccountRole;
 import reivajh06.shiftshaper.architecture.domain.model.RegistrationToken;
 import reivajh06.shiftshaper.architecture.domain.model.Session;
 import reivajh06.shiftshaper.architecture.ports.RegistrationDatabase;
+import reivajh06.shiftshaper.infrastructure.sqlite.ResultMapper;
+import reivajh06.shiftshaper.infrastructure.sqlite.SqliteDatabase;
 
 import java.sql.SQLException;
 import java.time.LocalDateTime;
