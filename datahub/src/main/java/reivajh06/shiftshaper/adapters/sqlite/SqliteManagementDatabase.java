@@ -1,11 +1,8 @@
 package reivajh06.shiftshaper.adapters.sqlite;
 
 import reivajh06.shiftshaper.DatabaseException;
+import reivajh06.shiftshaper.architecture.domain.model.*;
 import reivajh06.shiftshaper.infrastructure.JsonHandler;
-import reivajh06.shiftshaper.architecture.domain.model.Contract;
-import reivajh06.shiftshaper.architecture.domain.model.Department;
-import reivajh06.shiftshaper.architecture.domain.model.Employee;
-import reivajh06.shiftshaper.architecture.domain.model.Role;
 import reivajh06.shiftshaper.architecture.domain.model.schedule.Schedule;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 
@@ -64,6 +61,42 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 				        ON UPDATE CASCADE
 				);
 				""");
+		execute(
+				"""
+				CREATE TABLE IF NOT EXISTS clock_ins (
+				    clock_in_id   TEXT PRIMARY KEY NOT NULL,
+				    employee_id   TEXT NOT NULL,
+				    type          TEXT NOT NULL CHECK (type IN ('IN', 'OUT')),
+				    timestamp     TEXT NOT NULL, -- set by the server, ISO LocalDateTime
+				    origin        TEXT NOT NULL,
+
+				    -- history of deleted employees lives in the datalake
+				    FOREIGN KEY (employee_id) REFERENCES employees(employee_id)
+				        ON DELETE CASCADE
+				);
+				""");
+		execute("CREATE INDEX IF NOT EXISTS clock_ins_by_employee ON clock_ins (employee_id, timestamp);");
+	}
+
+	@Override
+	public void registerClockIn(ClockIn clockIn) {
+		execute(
+				"""
+				INSERT INTO clock_ins (
+				    clock_in_id,
+				    employee_id,
+				    type,
+				    timestamp,
+				    origin
+				) VALUES (?, ?, ?, ?, ?);
+				""",
+				List.of(
+						clockIn.id().toString(),
+						clockIn.employeeId().toString(),
+						clockIn.type().name(),
+						clockIn.timestamp(),
+						clockIn.origin().name()
+				));
 	}
 
 	@Override
@@ -234,5 +267,32 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 	@Override
 	public List<Employee> employees() {
 		return tableContent("employees", toEmployee());
+	}
+
+	@Override
+	public List<ClockIn> clockInsOf(UUID employeeId) {
+		return execute(
+				"""
+				SELECT * FROM clock_ins WHERE employee_id = ?
+				""",
+				List.of(employeeId),
+				toClockIn()
+		);
+	}
+
+	private ResultMapper<ClockIn> toClockIn() {
+		return r -> {
+			try {
+				return new ClockIn(
+						UUID.fromString(r.getString("clock_in_id")),
+						UUID.fromString(r.getString("employee_id")),
+						ClockInType.valueOf(r.getString("type")),
+						r.getString("timestamp"),
+						Origin.valueOf(r.getString("origin"))
+				);
+			} catch (SQLException e) {
+				throw new DatabaseException("Failed to parse clock ins", e);
+			}
+		};
 	}
 }

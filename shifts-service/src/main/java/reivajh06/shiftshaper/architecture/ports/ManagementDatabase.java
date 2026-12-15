@@ -1,5 +1,6 @@
 package reivajh06.shiftshaper.architecture.ports;
 
+import reivajh06.shiftshaper.architecture.domain.model.ClockIn;
 import reivajh06.shiftshaper.architecture.domain.model.Department;
 import reivajh06.shiftshaper.architecture.domain.model.Employee;
 import reivajh06.shiftshaper.architecture.domain.model.Role;
@@ -11,6 +12,8 @@ import java.util.UUID;
 public interface ManagementDatabase {
 
 	void init();
+
+	void registerClockIn(ClockIn clockIn);
 
 	void registerRole(Role role);
 
@@ -35,4 +38,6 @@ public interface ManagementDatabase {
 	List<Department> departments();
 
 	List<Employee> employees();
+
+	List<ClockIn> clockInsOf(UUID employeeId);
 }

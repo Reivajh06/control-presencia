@@ -13,7 +13,8 @@ public enum EventType {
 	TOKEN_CREATION("token.created"),
 	TOKEN_REMOVAL("token.removed"),
 	LOGIN("account.login"),
-	LOGOUT("account.logout");
+	LOGOUT("account.logout"),
+	CLOCK_IN("employee.clock_in");
 
 	private final String topic;
 
