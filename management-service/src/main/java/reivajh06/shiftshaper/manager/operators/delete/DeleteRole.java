@@ -1,5 +1,6 @@
 package reivajh06.shiftshaper.manager.operators.delete;
 
+import reivajh06.shiftshaper.architecture.domain.model.Employee;
 import reivajh06.shiftshaper.architecture.domain.model.Role;
 import reivajh06.shiftshaper.infrastructure.http.EndpointContext;
 import reivajh06.shiftshaper.infrastructure.exceptions.EndpointException;
@@ -9,6 +10,8 @@ import reivajh06.shiftshaper.architecture.events.Event;
 import reivajh06.shiftshaper.architecture.ports.EventBroker;
 import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
+
+import java.util.List;
 
 public class DeleteRole implements EndpointOperator<Void, Void> {
 
@@ -28,7 +31,17 @@ public class DeleteRole implements EndpointOperator<Void, Void> {
 			throw new EndpointException(HttpStatus.NOT_FOUND, "Role of name %s does not exists".formatted(roleName));
 		}
 
+		List<Role> rolesInUse = database.employees().stream()
+				.map(Employee::role)
+				.distinct()
+				.toList();
+
 		Role role = new Role(roleName);
+
+		if(rolesInUse.contains(role)) {
+			throw new EndpointException(HttpStatus.CONFLICT, "Specified role %s is currently in use. Unassign employees first".formatted(roleName));
+		}
+
 		database.removeRole(role);
 		eventBroker.publish(Event.of(EventType.ROLE_REMOVAL, role));
 		return null;

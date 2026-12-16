@@ -10,6 +10,8 @@ import reivajh06.shiftshaper.architecture.ports.EventBroker;
 import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 
+import java.util.Locale;
+
 public class CreateRole implements EndpointOperator<Void, Void> {
 
 	private final ManagementDatabase database;
@@ -24,7 +26,7 @@ public class CreateRole implements EndpointOperator<Void, Void> {
 	public Void run(EndpointContext ctx, Void input) {
 		String roleName = ctx.pathParams().get("role_name");
 
-		if(database.role(roleName).isPresent()) {
+		if(database.role(roleName.toLowerCase(Locale.ROOT)).isPresent()) {
 			throw new EndpointException(HttpStatus.CONFLICT, "Role of name %s already exists".formatted(roleName));
 		}
 

@@ -25,15 +25,15 @@ public class DeleteEmployee implements EndpointOperator<Void, Void> {
 
 	@Override
 	public Void run(EndpointContext ctx, Void input) {
-		String id = ctx.pathParams().get("employee_id");
+		UUID id = ctx.uuidPathParam("employee_id");
 
-		Optional<Employee> employee = database.employee(UUID.fromString(id));
+		Optional<Employee> employee = database.employee(id);
 
 		if(employee.isEmpty()) {
-			throw new EndpointException(HttpStatus.NOT_FOUND, "The employee's account of id %s was not found".formatted(id));
+			throw new EndpointException(HttpStatus.NOT_FOUND, "The employee's account of id %s was not found".formatted(id.toString()));
 		}
 
-		database.removeEmployee(UUID.fromString(id));
+		database.removeEmployee(id);
 		eventBroker.publish(Event.of(EventType.EMPLOYEE_REMOVAL, employee.get()));
 		return null;
 	}

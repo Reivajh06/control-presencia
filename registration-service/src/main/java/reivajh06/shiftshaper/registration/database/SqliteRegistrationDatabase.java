@@ -12,6 +12,7 @@ import reivajh06.shiftshaper.infrastructure.sqlite.SqliteDatabase;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,7 +39,7 @@ public class SqliteRegistrationDatabase extends SqliteDatabase implements Regist
 						UUID.fromString(r.getString("account_id")),
 						r.getString("username"),
 						r.getString("hash_password"),
-						AccountRole.valueOf(r.getString("account_role").toUpperCase())
+						AccountRole.valueOf(r.getString("account_role").toUpperCase(Locale.ROOT))
 				);
 			} catch (SQLException e) {
 				throw new DatabaseException("Error while mapping account", e);

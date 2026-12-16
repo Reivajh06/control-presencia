@@ -1,5 +1,7 @@
 package reivajh06.shiftshaper.architecture.events;
 
+import java.util.Locale;
+
 public enum EventType {
 
 	EMPLOYEE_REGISTRATION("employee.registered"),
@@ -28,6 +30,6 @@ public enum EventType {
 	}
 
 	public String formattedName() {
-		return name().toLowerCase();
+		return name().toLowerCase(Locale.ROOT);
 	}
 }

@@ -2,6 +2,7 @@ package reivajh06.shiftshaper.manager.operators.post;
 
 import reivajh06.shiftshaper.architecture.domain.model.ClockIn;
 import reivajh06.shiftshaper.architecture.domain.model.ClockInType;
+import reivajh06.shiftshaper.architecture.domain.model.Employee;
 import reivajh06.shiftshaper.architecture.events.Event;
 import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.architecture.ports.EventBroker;
@@ -29,10 +30,20 @@ public class RegisterClockIn implements EndpointOperator<ClockInRequest, Void> {
 
 	@Override
 	public Void run(EndpointContext ctx, ClockInRequest input) {
-		UUID employeeId = UUID.fromString(ctx.pathParams().get("employee_id"));
+		UUID employeeId = ctx.uuidPathParam("employee_id");
 
-		if(database.employee(employeeId).isEmpty()) {
+		Optional<Employee> employee = database.employee(employeeId);
+
+		if(input == null) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "There is no information sent about this clock in");
+		}
+
+		if(employee.isEmpty()) {
 			throw new EndpointException(HttpStatus.NOT_FOUND, "Employee of id %s does not exist".formatted(employeeId));
+		}
+
+		if(employee.get().schedule() == null || employee.get().schedule().daysWorked().isEmpty()) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Employee of id %s has an empty schedule!".formatted(employeeId));
 		}
 
 		Optional<ClockIn> lastClockIn = database.lastClockInOf(employeeId);

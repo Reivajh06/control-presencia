@@ -2,6 +2,7 @@ package reivajh06.shiftshaper.manager.operators.post;
 
 import reivajh06.shiftshaper.infrastructure.JsonHandler;
 import reivajh06.shiftshaper.architecture.domain.model.Employee;
+import reivajh06.shiftshaper.infrastructure.exceptions.EndpointException;
 import reivajh06.shiftshaper.infrastructure.http.EndpointContext;
 import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
 import reivajh06.shiftshaper.infrastructure.http.HttpStatus;
@@ -27,8 +28,16 @@ public class AssignEmployee implements EndpointOperator<EmployeeCreationRequest,
 
 	@Override
 	public Void run(EndpointContext ctx, EmployeeCreationRequest input) {
+		if(database.role(input.role().name()).isEmpty()) {
+			throw new EndpointException(HttpStatus.NOT_FOUND, "Specified role %s does not exist".formatted(input.role().name()));
+		}
+
+		if(database.department(input.department().name()).isEmpty()) {
+			throw new EndpointException(HttpStatus.NOT_FOUND, "Specified department %s does not exist".formatted(input.department().name()));
+		}
+
 		Employee employee = new Employee(
-				UUID.fromString(ctx.pathParams().get("account_id")),
+				ctx.uuidPathParam("account_id"),
 				input.name(),
 				input.role(),
 				input.contract(),

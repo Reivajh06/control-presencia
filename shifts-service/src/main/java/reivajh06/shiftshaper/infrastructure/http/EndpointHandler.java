@@ -22,7 +22,8 @@ public class EndpointHandler<I, O> {
 
 	public void handle(EndpointContext ctx) {
 		try {
-			I input = operator.parseInput(ctx.body());
+			I input = parseInput(ctx);
+
 			O output = operator.run(ctx, input);
 
 			if(output == null) return;
@@ -37,31 +38,42 @@ public class EndpointHandler<I, O> {
 			));
 
 		} catch(EndpointException e) {
-			ctx.setStatus(e.errorCode())
-					.sendResponse(JsonHandler.serialize(Map.of(
-							"error", e.errorCode().name(),
-							"message",  e.getMessage()
-					)));
-
-			logger.warning("Request processed for operator %s failed with error code %s. Error message: %s\n".formatted(
-					operator.getClass().getName(),
-					e.errorCode(),
-					e.getMessage()
-			));
+			reportError(e, ctx, false);
 
 		} catch(Exception e) {
-			ctx.setStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-					.sendResponse(JsonHandler.serialize(Map.of(
-							"error", HttpStatus.INTERNAL_SERVER_ERROR.name(),
-							"message",  "Unexpected exception occurred while processing request"
-					)));
-
-			logger.severe("Request processed for operator %s failed by an internal error %s. Error message: %s\n".formatted(
-					operator.getClass().getName(),
-					HttpStatus.INTERNAL_SERVER_ERROR,
-					e.getMessage()
-			));
+			reportError(e, ctx, true);
 		}
+	}
+
+	private I parseInput(EndpointContext ctx) {
+		I input;
+
+		try {
+			input = operator.parseInput(ctx.body());
+
+		} catch (RuntimeException e) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Malformed request body");
+		}
+
+		return input;
+	}
+
+	private void reportError(Exception e, EndpointContext ctx, boolean unexpected) {
+		HttpStatus status = unexpected ?
+				HttpStatus.INTERNAL_SERVER_ERROR
+				: ((EndpointException) e).errorCode();
+
+		ctx.setStatus(status)
+				.sendResponse(JsonHandler.serialize(Map.of(
+						"error", status.name(),
+						"message",  "Unexpected exception occurred while processing request"
+				)));
+
+		logger.severe("Request processed for operator %s failed by an internal error %s. Error message: %s\n".formatted(
+				operator.getClass().getName(),
+				status,
+				e.getMessage()
+		));
 	}
 }
 
