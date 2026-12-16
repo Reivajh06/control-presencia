@@ -18,12 +18,12 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
-public class RegisterClockIn implements EndpointOperator<ClockInRequest, Void> {
+public class RegisterClockInOperator implements EndpointOperator<ClockInRequest, Void> {
 
 	private final ManagementDatabase database;
 	private final EventBroker eventBroker;
 
-	public RegisterClockIn(ManagementDatabase database, EventBroker eventBroker) {
+	public RegisterClockInOperator(ManagementDatabase database, EventBroker eventBroker) {
 		this.database = database;
 		this.eventBroker = eventBroker;
 	}
@@ -34,9 +34,7 @@ public class RegisterClockIn implements EndpointOperator<ClockInRequest, Void> {
 
 		Optional<Employee> employee = database.employee(employeeId);
 
-		if(input == null) {
-			throw new EndpointException(HttpStatus.BAD_REQUEST, "There is no information sent about this clock in");
-		}
+		validateClockInDetails(input);
 
 		if(employee.isEmpty()) {
 			throw new EndpointException(HttpStatus.NOT_FOUND, "Employee of id %s does not exist".formatted(employeeId));
@@ -67,6 +65,12 @@ public class RegisterClockIn implements EndpointOperator<ClockInRequest, Void> {
 		database.registerClockIn(clockIn);
 		eventBroker.publish(Event.of(EventType.CLOCK_IN, clockIn));
 		return null;
+	}
+
+	private void validateClockInDetails(ClockInRequest input) {
+		if(input == null) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Missing clock-in request details");
+		}
 	}
 
 	@Override

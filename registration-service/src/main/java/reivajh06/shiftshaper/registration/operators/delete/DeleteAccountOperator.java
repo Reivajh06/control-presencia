@@ -1,5 +1,6 @@
-package reivajh06.shiftshaper.registration.operators.post;
+package reivajh06.shiftshaper.registration.operators.delete;
 
+import reivajh06.shiftshaper.architecture.domain.model.Account;
 import reivajh06.shiftshaper.infrastructure.http.EndpointContext;
 import reivajh06.shiftshaper.infrastructure.exceptions.EndpointException;
 import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
@@ -9,32 +10,29 @@ import reivajh06.shiftshaper.architecture.ports.EventBroker;
 import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.architecture.ports.RegistrationDatabase;
 
-public class Logout implements EndpointOperator<Void, Void> {
+import java.util.UUID;
+
+public class DeleteAccountOperator implements EndpointOperator<Void, Void> {
 
 	private final RegistrationDatabase database;
 	private final EventBroker eventBroker;
 
-	public Logout(RegistrationDatabase database, EventBroker eventBroker) {
+	public DeleteAccountOperator(RegistrationDatabase database, EventBroker eventBroker) {
 		this.database = database;
 		this.eventBroker = eventBroker;
 	}
 
 	@Override
 	public Void run(EndpointContext ctx, Void input) {
-		String authorization = ctx.header("Authorization");
+		UUID accountId = ctx.uuidPathParam("account_id");
 
-		if(authorization == null || !authorization.startsWith("Bearer ")) {
-			throw new EndpointException(HttpStatus.BAD_REQUEST, "Authorization header with a Bearer session token is required");
+		if(database.accountById(accountId).isEmpty()) {
+			throw new EndpointException(HttpStatus.NOT_FOUND, "Account of id %s was not found".formatted(accountId));
 		}
 
-		String token = authorization.substring("Bearer ".length());
-
-		if(database.session(token).isEmpty()) {
-			throw new EndpointException(HttpStatus.NOT_FOUND, "Session does not exist");
-		}
-
-		database.removeSession(token);
-		eventBroker.publish(Event.of(EventType.LOGOUT, token));
+		Account account = database.accountById(accountId).get();
+		database.removeAccount(accountId);
+		eventBroker.publish(Event.of(EventType.ACCOUNT_REMOVAL, account));
 		return null;
 	}
 

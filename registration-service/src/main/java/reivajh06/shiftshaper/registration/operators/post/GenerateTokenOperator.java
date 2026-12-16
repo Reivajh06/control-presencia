@@ -12,12 +12,12 @@ import reivajh06.shiftshaper.registration.schemas.TokenGenerationResult;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public class GenerateToken implements EndpointOperator<Void, TokenGenerationResult> {
+public class GenerateTokenOperator implements EndpointOperator<Void, TokenGenerationResult> {
 
     private final EventBroker eventBroker;
     private final RegistrationDatabase database;
 
-    public GenerateToken(RegistrationDatabase database, EventBroker eventBroker) {
+    public GenerateTokenOperator(RegistrationDatabase database, EventBroker eventBroker) {
         this.eventBroker = eventBroker;
         this.database = database;
     }

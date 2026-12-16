@@ -7,12 +7,12 @@ import reivajh06.shiftshaper.manager.AssistanceTolerance;
 import reivajh06.shiftshaper.manager.EmployeeStatusEvaluator;
 import reivajh06.shiftshaper.manager.schemas.EmployeesStatusResult;
 
-public class GetEmployeesStatus implements EndpointOperator<Void, EmployeesStatusResult> {
+public class GetEmployeesStatusOperator implements EndpointOperator<Void, EmployeesStatusResult> {
 
 	private final ManagementDatabase database;
 	private final AssistanceTolerance tolerance;
 
-	public GetEmployeesStatus(ManagementDatabase database, AssistanceTolerance tolerance) {
+	public GetEmployeesStatusOperator(ManagementDatabase database, AssistanceTolerance tolerance) {
 		this.database = database;
 		this.tolerance = tolerance;
 	}

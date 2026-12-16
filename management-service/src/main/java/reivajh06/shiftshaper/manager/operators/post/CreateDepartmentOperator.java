@@ -1,6 +1,6 @@
 package reivajh06.shiftshaper.manager.operators.post;
 
-import reivajh06.shiftshaper.architecture.domain.model.Role;
+import reivajh06.shiftshaper.architecture.domain.model.Department;
 import reivajh06.shiftshaper.infrastructure.http.EndpointContext;
 import reivajh06.shiftshaper.infrastructure.exceptions.EndpointException;
 import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
@@ -10,29 +10,27 @@ import reivajh06.shiftshaper.architecture.ports.EventBroker;
 import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 
-import java.util.Locale;
-
-public class CreateRole implements EndpointOperator<Void, Void> {
+public class CreateDepartmentOperator implements EndpointOperator<Void, Void> {
 
 	private final ManagementDatabase database;
 	private final EventBroker eventBroker;
 
-	public CreateRole(ManagementDatabase database, EventBroker eventBroker) {
+	public CreateDepartmentOperator(ManagementDatabase database, EventBroker eventBroker) {
 		this.database = database;
 		this.eventBroker = eventBroker;
 	}
 
 	@Override
 	public Void run(EndpointContext ctx, Void input) {
-		String roleName = ctx.pathParams().get("role_name");
+		String departmentName = ctx.pathParams().get("department_name");
 
-		if(database.role(roleName.toLowerCase(Locale.ROOT)).isPresent()) {
-			throw new EndpointException(HttpStatus.CONFLICT, "Role of name %s already exists".formatted(roleName));
+		if(database.department(departmentName).isPresent()) {
+			throw new EndpointException(HttpStatus.CONFLICT, "Department of name %s already exists".formatted(departmentName));
 		}
 
-		Role role = new Role(roleName);
-		database.registerRole(role);
-		eventBroker.publish(Event.of(EventType.ROLE_REGISTRATION, role));
+		Department department = new Department(departmentName);
+		database.registerDepartment(department);
+		eventBroker.publish(Event.of(EventType.DEPARTMENT_REGISTRATION, department));
 		return null;
 	}
 

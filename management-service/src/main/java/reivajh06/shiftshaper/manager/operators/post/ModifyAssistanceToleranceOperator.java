@@ -13,12 +13,12 @@ import reivajh06.shiftshaper.manager.schemas.AssistanceToleranceRequest;
 
 import java.time.Duration;
 
-public class ModifyAssistanceTolerance implements EndpointOperator<AssistanceToleranceRequest, Void> {
+public class ModifyAssistanceToleranceOperator implements EndpointOperator<AssistanceToleranceRequest, Void> {
 
 	private final AssistanceTolerance tolerance;
 	private final EventBroker eventBroker;
 
-	public ModifyAssistanceTolerance(EventBroker eventBroker, AssistanceTolerance tolerance) {
+	public ModifyAssistanceToleranceOperator(EventBroker eventBroker, AssistanceTolerance tolerance) {
 		this.eventBroker = eventBroker;
 		this.tolerance = tolerance;
 	}

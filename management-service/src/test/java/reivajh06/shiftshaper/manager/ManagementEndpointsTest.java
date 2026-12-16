@@ -10,11 +10,8 @@ import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.infrastructure.http.EndpointHandler;
 import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
 import reivajh06.shiftshaper.manager.database.SqliteManagementDatabase;
-import reivajh06.shiftshaper.manager.operators.delete.DeleteEmployee;
-import reivajh06.shiftshaper.manager.operators.delete.DeleteRole;
-import reivajh06.shiftshaper.manager.operators.get.GetAssistanceTolerance;
-import reivajh06.shiftshaper.manager.operators.get.GetEmployeeAssistance;
-import reivajh06.shiftshaper.manager.operators.get.GetEmployeesStatus;
+import reivajh06.shiftshaper.manager.operators.delete.*;
+import reivajh06.shiftshaper.manager.operators.get.*;
 import reivajh06.shiftshaper.manager.operators.post.*;
 
 import java.nio.file.Path;
@@ -37,8 +34,8 @@ class ManagementEndpointsTest {
 	void setUp() {
 		db = SqliteManagementDatabase.connect(dir.resolve("management.db").toString());
 		db.init();
-		call(new CreateRole(db, broker), new FakeContext().path("role_name", "cook"));
-		call(new CreateDepartment(db, broker), new FakeContext().path("department_name", "Kitchen"));
+		call(new CreateRoleOperator(db, broker), new FakeContext().path("role_name", "cook"));
+		call(new CreateDepartmentOperator(db, broker), new FakeContext().path("department_name", "Kitchen"));
 	}
 
 	@AfterEach
@@ -85,7 +82,7 @@ class ManagementEndpointsTest {
 	@Test
 	void clock_in_with_malformed_id_or_body_is_a_400() {
 		assertEquals(BAD_REQUEST, clock("not-a-uuid", "IN").status);
-		assertEquals(BAD_REQUEST, call(new RegisterClockIn(db, broker), new FakeContext().path("employee_id", assign(OFFICE_WEEK))).status);
+		assertEquals(BAD_REQUEST, call(new RegisterClockInOperator(db, broker), new FakeContext().path("employee_id", assign(OFFICE_WEEK))).status);
 	}
 
 	// ---------- employees ----------
@@ -93,14 +90,14 @@ class ManagementEndpointsTest {
 	@Test
 	void assigning_twice_updates_instead_of_duplicating() {
 		String id = assign(OFFICE_WEEK);
-		call(new AssignEmployee(db, broker), new FakeContext().path("account_id", id).body(employeeJson("Ana Torres", "cook", OFFICE_WEEK)));
+		call(new AssignEmployeeOperator(db, broker), new FakeContext().path("account_id", id).body(employeeJson("Ana Torres", "cook", OFFICE_WEEK)));
 		assertEquals(1, db.employees().size());
 		assertEquals("Ana Torres", db.employee(UUID.fromString(id)).orElseThrow().name());
 	}
 
 	@Test
 	void assigning_an_unknown_role_is_a_client_error() {
-		FakeContext ctx = call(new AssignEmployee(db, broker), new FakeContext().path("account_id", UUID.randomUUID().toString()).body(employeeJson("Ana", "astronaut", OFFICE_WEEK)));
+		FakeContext ctx = call(new AssignEmployeeOperator(db, broker), new FakeContext().path("account_id", UUID.randomUUID().toString()).body(employeeJson("Ana", "astronaut", OFFICE_WEEK)));
 		assertNotNull(ctx.status);
 		assertTrue(ctx.status.name().matches("BAD_REQUEST|NOT_FOUND|CONFLICT"), "was " + ctx.status);
 	}
@@ -109,49 +106,42 @@ class ManagementEndpointsTest {
 	void deleting_an_employee_removes_their_clock_ins_and_tells_registration() {
 		String id = assign(OFFICE_WEEK);
 		clock(id, "IN");
-		assertNull(call(new DeleteEmployee(db, broker), new FakeContext().path("employee_id", id)).status);
+		assertNull(call(new DeleteEmployeeOperator(db, broker), new FakeContext().path("employee_id", id)).status);
 		assertTrue(db.clockInsOf(UUID.fromString(id)).isEmpty());
 		assertEquals(EventType.EMPLOYEE_REMOVAL, broker.published.getLast().type());
-		assertEquals(NOT_FOUND, call(new DeleteEmployee(db, broker), new FakeContext().path("employee_id", id)).status);
+		assertEquals(NOT_FOUND, call(new DeleteEmployeeOperator(db, broker), new FakeContext().path("employee_id", id)).status);
 	}
 
 	// ---------- roles ----------
 
 	@Test
 	void duplicate_role_is_a_conflict_and_unknown_role_a_404() {
-		assertEquals(CONFLICT, call(new CreateRole(db, broker), new FakeContext().path("role_name", "COOK")).status);
-		assertEquals(NOT_FOUND, call(new DeleteRole(db, broker), new FakeContext().path("role_name", "pilot")).status);
+		assertEquals(CONFLICT, call(new CreateRoleOperator(db, broker), new FakeContext().path("role_name", "COOK")).status);
+		assertEquals(NOT_FOUND, call(new DeleteRoleOperator(db, broker), new FakeContext().path("role_name", "pilot")).status);
 	}
 
 	@Test
 	void deleting_a_role_still_in_use_is_a_conflict() {
 		assign(OFFICE_WEEK);
-		assertEquals(CONFLICT, call(new DeleteRole(db, broker), new FakeContext().path("role_name", "cook")).status);
+		assertEquals(CONFLICT, call(new DeleteRoleOperator(db, broker), new FakeContext().path("role_name", "cook")).status);
 	}
 
 	// ---------- tolerance and status ----------
 
 	@Test
 	void tolerance_must_be_positive_and_changes_are_published() {
-		assertEquals(BAD_REQUEST, call(new ModifyAssistanceTolerance(broker, tolerance), new FakeContext().body("{\"toleranceMinutes\":0}")).status);
-		assertNull(call(new ModifyAssistanceTolerance(broker, tolerance), new FakeContext().body("{\"toleranceMinutes\":15}")).status);
-		assertEquals("{\"toleranceMinutes\":15}", call(new GetAssistanceTolerance(tolerance), new FakeContext()).response);
+		assertEquals(BAD_REQUEST, call(new ModifyAssistanceToleranceOperator(broker, tolerance), new FakeContext().body("{\"toleranceMinutes\":0}")).status);
+		assertNull(call(new ModifyAssistanceToleranceOperator(broker, tolerance), new FakeContext().body("{\"toleranceMinutes\":15}")).status);
+		assertEquals("{\"toleranceMinutes\":15}", call(new GetAssistanceToleranceOperator(tolerance), new FakeContext()).response);
 		assertEquals(EventType.TOLERANCE_CHANGED, broker.published.getLast().type());
 	}
 
 	@Test
 	void status_endpoint_reports_every_employee() {
 		String a = assign(OFFICE_WEEK), b = assign(OFFICE_WEEK);
-		FakeContext ctx = call(new GetEmployeesStatus(db, tolerance), new FakeContext());
+		FakeContext ctx = call(new GetEmployeesStatusOperator(db, tolerance), new FakeContext());
 		assertEquals(OK, ctx.status);
 		assertTrue(ctx.response.contains(a) && ctx.response.contains(b), ctx.response);
-	}
-
-	@Test
-	void status_endpoint_survives_an_employee_without_schedule() {
-		call(new AssignEmployee(db, broker), new FakeContext().path("account_id", UUID.randomUUID().toString())
-				.body("{\"name\":\"Ana\",\"role\":{\"name\":\"cook\"}}"));
-		assertEquals(OK, call(new GetEmployeesStatus(db, tolerance), new FakeContext()).status);
 	}
 
 	@Test
@@ -160,12 +150,115 @@ class ManagementEndpointsTest {
 		assertTrue(assistance(assign(OFFICE_WEEK)).response.startsWith("{\"checkedIn\":false"));
 	}
 
+	// ---------- assignment: incomplete or invalid data ----------
+
+	@Test
+	void assignment_is_published_and_listed_with_its_schedule() {
+		String id = assign(OFFICE_WEEK);
+		assertEquals(EventType.EMPLOYEE_REGISTRATION, broker.published.getLast().type());
+		String list = call(new GetEmployeesOperator(db), new FakeContext()).response;
+		assertTrue(list.contains(id) && list.contains("\"start\":\"09:00\""), list);
+	}
+
+	@Test
+	void assigning_without_a_schedule_is_rejected() {
+		assertEquals(BAD_REQUEST, assignRaw(UUID.randomUUID().toString(),
+				"{\"contract\":{\"start\":\"2026-01-01T00:00\",\"end\":\"2027-01-01T00:00\",\"freeDaysAllowance\":22},\"name\":\"Ana\",\"role\":{\"name\":\"cook\"},\"department\":{\"name\":\"Kitchen\"}}").status);
+		assertTrue(db.employees().isEmpty());
+	}
+
+	@Test
+	void assigning_without_a_department_is_allowed() {
+		String id = UUID.randomUUID().toString();
+		FakeContext ctx = assignRaw(id, "{\"contract\":{\"start\":\"2026-01-01T00:00\",\"end\":\"2027-01-01T00:00\",\"freeDaysAllowance\":22},\"name\":\"Ana\",\"role\":{\"name\":\"cook\"},\"schedule\":%s}".formatted(OFFICE_WEEK));
+		assertNull(ctx.status, "was " + ctx.status + " " + ctx.response);
+		assertNull(db.employee(UUID.fromString(id)).orElseThrow().department());
+	}
+
+	@Test
+	void assigning_an_unknown_department_is_a_404() {
+		FakeContext ctx = assignRaw(UUID.randomUUID().toString(), employeeJson("Ana", "cook", OFFICE_WEEK).replace("Kitchen", "Moon base"));
+		assertEquals(NOT_FOUND, ctx.status);
+		assertTrue(ctx.response.contains("Moon base"), ctx.response);
+	}
+
+	@Test
+	void assigning_with_missing_fields_is_a_400() {
+		String id = UUID.randomUUID().toString();
+		assertEquals(BAD_REQUEST, assignRaw(id, null).status, "no body");
+		assertEquals(BAD_REQUEST, assignRaw(id, "{\"contract\":{\"start\":\"2026-01-01T00:00\",\"end\":\"2027-01-01T00:00\",\"freeDaysAllowance\":22},\"name\":\"Ana\",\"schedule\":%s}".formatted(OFFICE_WEEK)).status, "no role");
+		assertEquals(BAD_REQUEST, assignRaw(id, "{\"contract\":{\"start\":\"2026-01-01T00:00\",\"end\":\"2027-01-01T00:00\",\"freeDaysAllowance\":22},\"role\":{\"name\":\"cook\"},\"schedule\":%s}".formatted(OFFICE_WEEK)).status, "no name");
+		assertEquals(BAD_REQUEST, assignRaw(id, employeeJson("Ana", "cook", OFFICE_WEEK).replaceAll("\"contract\":\\{[^}]*},", "")).status, "no contract");
+		assertTrue(db.employees().isEmpty());
+	}
+
+	@Test
+	void malformed_ids_are_a_400_everywhere() {
+		assertEquals(BAD_REQUEST, assignRaw("not-a-uuid", employeeJson("Ana", "cook", OFFICE_WEEK)).status, "assign");
+		assertEquals(BAD_REQUEST, call(new DeleteEmployeeOperator(db, broker), new FakeContext().path("employee_id", "not-a-uuid")).status, "delete");
+		assertEquals(BAD_REQUEST, assistance("not-a-uuid").status, "assistance");
+	}
+
+	// ---------- clock-in: incomplete data ----------
+
+	@Test
+	void clock_in_with_unknown_type_or_no_origin_is_a_400() {
+		String id = assign(OFFICE_WEEK);
+		assertEquals(BAD_REQUEST, call(new RegisterClockInOperator(db, broker), new FakeContext().path("employee_id", id).body("{\"type\":\"SIDEWAYS\",\"origin\":\"WEB\"}")).status, "unknown type");
+		assertEquals(BAD_REQUEST, call(new RegisterClockInOperator(db, broker), new FakeContext().path("employee_id", id).body("{\"type\":\"IN\"}")).status, "no origin");
+		assertTrue(db.clockInsOf(UUID.fromString(id)).isEmpty());
+	}
+
+	// ---------- departments ----------
+
+	@Test
+	void departments_are_listed_and_creation_is_published() {
+		assertEquals(EventType.DEPARTMENT_REGISTRATION, broker.published.getLast().type());
+		assertTrue(call(new GetDepartmentsOperator(db), new FakeContext()).response.contains("\"name\":\"Kitchen\""));
+	}
+
+	@Test
+	void duplicate_department_is_a_conflict_and_unknown_one_a_404() {
+		FakeContext dup = call(new CreateDepartmentOperator(db, broker), new FakeContext().path("department_name", "Kitchen"));
+		assertEquals(CONFLICT, dup.status);
+		assertTrue(dup.response.contains("Department"), "message should name a department: " + dup.response);
+		assertEquals(NOT_FOUND, call(new DeleteDepartmentOperator(db, broker), new FakeContext().path("department_name", "Moon base")).status);
+	}
+
+	@Test
+	void deleting_a_department_keeps_its_employees_without_one() {
+		String id = assign(OFFICE_WEEK);
+		assertNull(call(new DeleteDepartmentOperator(db, broker), new FakeContext().path("department_name", "Kitchen")).status);
+		assertEquals(EventType.DEPARTMENT_REMOVAL, broker.published.getLast().type());
+		assertNull(db.employee(UUID.fromString(id)).orElseThrow().department());
+		assertFalse(call(new GetDepartmentsOperator(db), new FakeContext()).response.contains("Kitchen"));
+	}
+
+	// ---------- roles ----------
+
+	@Test
+	void roles_are_listed_and_an_unused_one_can_be_deleted() {
+		assertTrue(call(new GetRolesOperator(db), new FakeContext()).response.contains("\"name\":\"cook\""));
+		assertNull(call(new DeleteRoleOperator(db, broker), new FakeContext().path("role_name", "cook")).status);
+		assertEquals(EventType.ROLE_REMOVAL, broker.published.getLast().type());
+		assertTrue(db.roles().isEmpty());
+	}
+
+	@Test
+	void tolerance_defaults_to_ten_minutes() {
+		assertEquals("{\"toleranceMinutes\":10}", call(new GetAssistanceToleranceOperator(tolerance), new FakeContext()).response);
+	}
+
 	// ---------- helpers ----------
 
 	private String assign(String scheduleJson) {
 		String id = UUID.randomUUID().toString();
-		call(new AssignEmployee(db, broker), new FakeContext().path("account_id", id).body(employeeJson("Ana", "cook", scheduleJson)));
+		call(new AssignEmployeeOperator(db, broker), new FakeContext().path("account_id", id).body(employeeJson("Ana", "cook", scheduleJson)));
 		return id;
+	}
+
+	private FakeContext assignRaw(String id, String body) {
+		return call(new AssignEmployeeOperator(db, broker), new FakeContext().path("account_id", id).body(body));
 	}
 
 	private static String employeeJson(String name, String role, String scheduleJson) {
@@ -176,11 +269,11 @@ class ManagementEndpointsTest {
 	}
 
 	private FakeContext clock(String id, String type) {
-		return call(new RegisterClockIn(db, broker), new FakeContext().path("employee_id", id).body("{\"type\":\"%s\",\"origin\":\"WEB\"}".formatted(type)));
+		return call(new RegisterClockInOperator(db, broker), new FakeContext().path("employee_id", id).body("{\"type\":\"%s\",\"origin\":\"WEB\"}".formatted(type)));
 	}
 
 	private FakeContext assistance(String id) {
-		return call(new GetEmployeeAssistance(db), new FakeContext().path("employee_id", id));
+		return call(new GetEmployeeAssistanceOperator(db), new FakeContext().path("employee_id", id));
 	}
 
 	private static <I, O> FakeContext call(EndpointOperator<I, O> operator, FakeContext ctx) {

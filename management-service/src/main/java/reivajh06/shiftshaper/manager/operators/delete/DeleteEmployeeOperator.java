@@ -1,6 +1,6 @@
-package reivajh06.shiftshaper.manager.operators.post;
+package reivajh06.shiftshaper.manager.operators.delete;
 
-import reivajh06.shiftshaper.architecture.domain.model.Department;
+import reivajh06.shiftshaper.architecture.domain.model.Employee;
 import reivajh06.shiftshaper.infrastructure.http.EndpointContext;
 import reivajh06.shiftshaper.infrastructure.exceptions.EndpointException;
 import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
@@ -10,27 +10,31 @@ import reivajh06.shiftshaper.architecture.ports.EventBroker;
 import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 
-public class CreateDepartment implements EndpointOperator<Void, Void> {
+import java.util.Optional;
+import java.util.UUID;
+
+public class DeleteEmployeeOperator implements EndpointOperator<Void, Void> {
 
 	private final ManagementDatabase database;
 	private final EventBroker eventBroker;
 
-	public CreateDepartment(ManagementDatabase database, EventBroker eventBroker) {
+	public DeleteEmployeeOperator(ManagementDatabase database, EventBroker eventBroker) {
 		this.database = database;
 		this.eventBroker = eventBroker;
 	}
 
 	@Override
 	public Void run(EndpointContext ctx, Void input) {
-		String departmentName = ctx.pathParams().get("department_name");
+		UUID id = ctx.uuidPathParam("employee_id");
 
-		if(database.department(departmentName).isPresent()) {
-			throw new EndpointException(HttpStatus.CONFLICT, "Role of name %s already exists".formatted(departmentName));
+		Optional<Employee> employee = database.employee(id);
+
+		if(employee.isEmpty()) {
+			throw new EndpointException(HttpStatus.NOT_FOUND, "The employee's account of id %s was not found".formatted(id.toString()));
 		}
 
-		Department department = new Department(departmentName);
-		database.registerDepartment(department);
-		eventBroker.publish(Event.of(EventType.DEPARTMENT_REGISTRATION, department));
+		database.removeEmployee(id);
+		eventBroker.publish(Event.of(EventType.EMPLOYEE_REMOVAL, employee.get()));
 		return null;
 	}
 

@@ -18,23 +18,28 @@ import reivajh06.shiftshaper.registration.schemas.LoginResult;
 import java.util.Optional;
 import java.util.UUID;
 
-public class Login implements EndpointOperator<LoginRequest, LoginResult> {
+public class LoginOperator implements EndpointOperator<LoginRequest, LoginResult> {
 
 	private final RegistrationDatabase database;
 	private final EventBroker eventBroker;
 
-	public Login(RegistrationDatabase database, EventBroker eventBroker) {
+	public LoginOperator(RegistrationDatabase database, EventBroker eventBroker) {
 		this.database = database;
 		this.eventBroker = eventBroker;
 	}
 
 	@Override
 	public LoginResult run(EndpointContext ctx, LoginRequest input) {
+		if(input == null) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "There is no information sent about this log in");
+		}
+
 		Optional<Account> account = database.account(input.username());
 
 		if(account.isEmpty() || !account.get().hashPassword().equals(ShaEncoder.encode(input.password()))) {
 			throw new EndpointException(HttpStatus.NOT_FOUND, "Either username or password are incorrect".formatted(input.username()));
 		}
+
 
 		Session session = new Session(
 				UUID.randomUUID().toString(),

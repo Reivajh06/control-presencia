@@ -5,11 +5,11 @@ import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
 import reivajh06.shiftshaper.manager.schemas.GetDepartmentsResult;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 
-public class GetDepartments implements EndpointOperator<Void, GetDepartmentsResult> {
+public class GetDepartmentsOperator implements EndpointOperator<Void, GetDepartmentsResult> {
 
 	private final ManagementDatabase database;
 
-	public GetDepartments(ManagementDatabase database) {
+	public GetDepartmentsOperator(ManagementDatabase database) {
 		this.database = database;
 	}
 

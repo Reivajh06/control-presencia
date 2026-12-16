@@ -18,12 +18,12 @@ import reivajh06.shiftshaper.registration.schemas.AccountCreationRequest;
 import java.util.Optional;
 import java.util.UUID;
 
-public class CreateAccount implements EndpointOperator<AccountCreationRequest, Void> {
+public class CreateAccountOperator implements EndpointOperator<AccountCreationRequest, Void> {
 
 	private final RegistrationDatabase registrationDatabase;
 	private final EventBroker eventBroker;
 
-	public CreateAccount(RegistrationDatabase registrationDatabase, EventBroker eventBroker) {
+	public CreateAccountOperator(RegistrationDatabase registrationDatabase, EventBroker eventBroker) {
 		this.registrationDatabase = registrationDatabase;
 		this.eventBroker = eventBroker;
 	}

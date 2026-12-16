@@ -5,11 +5,11 @@ import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
 import reivajh06.shiftshaper.architecture.ports.RegistrationDatabase;
 import reivajh06.shiftshaper.registration.schemas.AccountsResponse;
 
-public class GetAccounts implements EndpointOperator<Void, AccountsResponse> {
+public class GetAccountsOperator implements EndpointOperator<Void, AccountsResponse> {
 
 	private final RegistrationDatabase database;
 
-	public GetAccounts(RegistrationDatabase database) {
+	public GetAccountsOperator(RegistrationDatabase database) {
 		this.database = database;
 	}
 

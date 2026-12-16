@@ -66,7 +66,7 @@ public class EndpointHandler<I, O> {
 		ctx.setStatus(status)
 				.sendResponse(JsonHandler.serialize(Map.of(
 						"error", status.name(),
-						"message",  "Unexpected exception occurred while processing request"
+						"message",  unexpected ? "Unexpected exception occurred while processing request" : e.getMessage()
 				)));
 
 		logger.severe("Request processed for operator %s failed by an internal error %s. Error message: %s\n".formatted(

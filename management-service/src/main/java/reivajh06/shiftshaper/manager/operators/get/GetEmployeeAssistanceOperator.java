@@ -13,17 +13,17 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
-public class GetEmployeeAssistance implements EndpointOperator<Void, EmployeeAssistanceResult> {
+public class GetEmployeeAssistanceOperator implements EndpointOperator<Void, EmployeeAssistanceResult> {
 
 	private final ManagementDatabase database;
 
-	public GetEmployeeAssistance(ManagementDatabase database) {
+	public GetEmployeeAssistanceOperator(ManagementDatabase database) {
 		this.database = database;
 	}
 
 	@Override
 	public EmployeeAssistanceResult run(EndpointContext ctx, Void input) {
-		UUID employeeId = UUID.fromString(ctx.pathParams().get("employee_id"));
+		UUID employeeId = ctx.uuidPathParam("employee_id");
 
 		if(database.employee(employeeId).isEmpty()) {
 			throw new EndpointException(HttpStatus.NOT_FOUND, "Employee of id %s does not exist".formatted(employeeId.toString()));

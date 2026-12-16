@@ -14,13 +14,13 @@ import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 
 import java.util.UUID;
 
-public class AssignEmployee implements EndpointOperator<EmployeeCreationRequest, Void> {
+public class AssignEmployeeOperator implements EndpointOperator<EmployeeCreationRequest, Void> {
 
 	private final ManagementDatabase database;
 	private final EventBroker eventBroker;
 	private HttpStatus successCode;
 
-	public AssignEmployee(ManagementDatabase database, EventBroker eventBroker) {
+	public AssignEmployeeOperator(ManagementDatabase database, EventBroker eventBroker) {
 		this.database = database;
 		this.eventBroker = eventBroker;
 		successCode = HttpStatus.OK;
@@ -28,13 +28,22 @@ public class AssignEmployee implements EndpointOperator<EmployeeCreationRequest,
 
 	@Override
 	public Void run(EndpointContext ctx, EmployeeCreationRequest input) {
+		if(input == null) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Missing employee creation details");
+		}
+
+		if(input.name().isEmpty()) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Employee has no name!");
+		}
+
 		if(database.role(input.role().name()).isEmpty()) {
 			throw new EndpointException(HttpStatus.NOT_FOUND, "Specified role %s does not exist".formatted(input.role().name()));
 		}
 
-		if(database.department(input.department().name()).isEmpty()) {
+		if(input.department() != null && database.department(input.department().name()).isEmpty()) {
 			throw new EndpointException(HttpStatus.NOT_FOUND, "Specified department %s does not exist".formatted(input.department().name()));
 		}
+
 
 		Employee employee = new Employee(
 				ctx.uuidPathParam("account_id"),
