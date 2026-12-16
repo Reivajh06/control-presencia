@@ -1,6 +1,7 @@
 package reivajh06.shiftshaper.manager.operators.post;
 
 import reivajh06.shiftshaper.architecture.domain.model.ClockIn;
+import reivajh06.shiftshaper.architecture.domain.model.ClockInType;
 import reivajh06.shiftshaper.architecture.events.Event;
 import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.architecture.ports.EventBroker;
@@ -13,6 +14,7 @@ import reivajh06.shiftshaper.infrastructure.http.HttpStatus;
 import reivajh06.shiftshaper.manager.schemas.ClockInRequest;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 public class RegisterClockIn implements EndpointOperator<ClockInRequest, Void> {
@@ -31,6 +33,16 @@ public class RegisterClockIn implements EndpointOperator<ClockInRequest, Void> {
 
 		if(database.employee(employeeId).isEmpty()) {
 			throw new EndpointException(HttpStatus.NOT_FOUND, "Employee of id %s does not exist".formatted(employeeId));
+		}
+
+		Optional<ClockIn> lastClockIn = database.lastClockInOf(employeeId);
+
+		if(lastClockIn.isPresent() && lastClockIn.get().type() == input.type()) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Last clock-in of employee of id %s is the same as the specified one %s".formatted(employeeId.toString(), input.type()));
+		}
+
+		if(lastClockIn.isEmpty() && input.type() == ClockInType.OUT) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Cannot clock out if you have not clock in first!");
 		}
 
 		ClockIn clockIn = new ClockIn(

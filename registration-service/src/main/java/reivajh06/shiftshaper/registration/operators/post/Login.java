@@ -33,7 +33,7 @@ public class Login implements EndpointOperator<LoginRequest, LoginResult> {
 		Optional<Account> account = database.account(input.username());
 
 		if(account.isEmpty() || !account.get().hashPassword().equals(ShaEncoder.encode(input.password()))) {
-			throw new EndpointException(HttpStatus.NOT_FOUND, "Account of username %s does not exists".formatted(input.username()));
+			throw new EndpointException(HttpStatus.NOT_FOUND, "Either username or password are incorrect".formatted(input.username()));
 		}
 
 		Session session = new Session(

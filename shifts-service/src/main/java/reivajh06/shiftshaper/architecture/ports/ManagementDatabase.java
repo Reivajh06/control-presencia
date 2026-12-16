@@ -40,4 +40,6 @@ public interface ManagementDatabase {
 	List<Employee> employees();
 
 	List<ClockIn> clockInsOf(UUID employeeId);
+
+	Optional<ClockIn> lastClockInOf(UUID employeeId);
 }

@@ -1,13 +1,14 @@
 // Management API client + the contract the backend is expected to implement.
 //
 //   GET    /api/me                         -> Me {id, name, username, role:"ADMIN"|"EMPLOYEE", department, schedule, contract}
-//   GET    /api/me/attendance              -> {status:"available"|"away"|"offline"|"missed", since}
+//   GET    /api/management/employee/clock_in/{employeeId}   -> {checkedIn, since}   (since = time of the last clock event, null if none)
 //   POST   /api/management/employee/clock_in/{employeeId}   {type:"IN"|"OUT", origin:"WEB"}   (server sets the timestamp)
 //   PUT    /api/me/status                  {status:"available"|"away"}  presence, only while checked in (visual only)
 //   GET    /api/me/days-off                -> DayOff[]
 //   POST   /api/me/days-off                {dates:["2026-12-24", ...]}
 //   GET    /api/registration/accounts -> {accounts:[{id, username, accountRole}]}  (admin; served by registration-service)
 //   GET    /api/management/employees              -> {employees: Employee[]}  (admin; employee id = account id)
+//   GET    /api/management/employees/status       -> {employeesStatus: {[employeeId]: "OFF"|"UPCOMING"|"PRESENT"|"LATE"|"ABSENT"|"CHECKOUT_PENDING"|"DONE"}}
 //   POST   /api/management/employee/{accountId}   {name, role:{name}, department:{name}|null, contract, schedule}   (admin; assigns the employee to the account)
 //   DELETE /api/management/employee/{accountId}   (admin; publishes EMPLOYEE_REMOVAL, registration then removes the account)
 //   DELETE /api/registration/account/{id}    (admin; only for accounts with no employee assigned; served by registration-service)
@@ -147,13 +148,14 @@ async function mockApi(method, path, body) {
 		case "GET /api/management/roles": return { roles: clone(db.roles) };
 		case "GET /api/management/departments": return { departments: clone(db.departments) };
 		case "GET /api/me": return clone(me);
-		case "GET /api/me/attendance": return { status: me.status };
+		case "GET /api/management/employee/clock_in/:id": { const e = db.employees.find(e => e.id === id); return { checkedIn: ["available", "away"].includes(e.status), since: null }; }
 		case "POST /api/management/employee/clock_in/:id": db.employees.find(e => e.id === id).status = body.type === "IN" ? "available" : "offline"; return null;
 		case "PUT /api/me/status": me.status = body.status; return null;
 		case "GET /api/me/days-off": return clone(db.daysOff.filter(d => d.employeeId === meId));
 		case "POST /api/me/days-off": db.daysOff.push({ id: "d" + Date.now(), employeeId: meId, employeeName: me.name, dates: body.dates, status: "PENDING" }); return null;
 		case "GET /api/registration/accounts": return { accounts: [...db.employees, ...db.unassigned].map(e => ({ id: e.id, username: e.username, accountRole: e.role })) };
 		case "DELETE /api/registration/account/:id": db.unassigned = db.unassigned.filter(a => a.id !== id); return null;
+		case "GET /api/management/employees/status": return { employeesStatus: Object.fromEntries(db.employees.map(e => [e.id, { available: "PRESENT", away: "LATE", missed: "ABSENT" }[e.status] ?? "OFF"])) };
 		case "GET /api/management/employees": return clone({ employees: db.employees.map(e => toApiProfile({ ...e, role: e.job ? { name: e.job } : null, department: e.department && { name: e.department } })) });
 		case "POST /api/management/employee/:id": {
 			const { role, department, ...rest } = fromApiProfile(body);

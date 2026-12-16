@@ -275,11 +275,27 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 	public List<ClockIn> clockInsOf(UUID employeeId) {
 		return execute(
 				"""
-				SELECT * FROM clock_ins WHERE employee_id = ?
-				""",
+						SELECT * FROM clock_ins WHERE employee_id = ?
+						""",
 				List.of(employeeId),
 				toClockIn()
 		);
+	}
+
+	@Override
+	public Optional<ClockIn> lastClockInOf(UUID employeeId) {
+		List<ClockIn> result = execute(
+				"""
+						SELECT * FROM clock_ins WHERE employee_id = ?
+						ORDER BY timestamp DESC
+						LIMIT 1
+						""",
+				List.of(employeeId),
+				toClockIn()
+		);
+		return result.isEmpty() ?
+				Optional.empty()
+				: Optional.of(result.getFirst());
 	}
 
 	private ResultMapper<ClockIn> toClockIn() {

@@ -8,6 +8,17 @@ const STATUS = {
 	offline: { label: "Offline", badge: "" },
 	missed: { label: "Missed check-in", badge: "danger" },
 };
+// server-side AssistanceStatus (GET /api/management/employees/status); `dot` reuses the presence colors
+const ASSISTANCE = {
+	PRESENT: { label: "Present", badge: "ok", dot: "available" },
+	LATE: { label: "Late", badge: "warn", dot: "away" },
+	ABSENT: { label: "Absent", badge: "danger", dot: "missed" },
+	CHECKOUT_PENDING: { label: "Check-out pending", badge: "warn", dot: "away" },
+	UPCOMING: { label: "Upcoming", badge: "", dot: "offline" },
+	DONE: { label: "Done", badge: "", dot: "offline" },
+	OFF: { label: "Off shift", badge: "", dot: "offline" },
+};
+const ALERTING = ["LATE", "ABSENT", "CHECKOUT_PENDING"]; // what the boss gets pinged about
 const PICKABLE = ["available", "away"]; // user-chosen presence, only while checked in; offline/missed come from attendance
 const LOG_TYPES = {
 	MISSED_CHECK_IN: { label: "Missed check-in", badge: "danger", icon: "alert", text: "did not check in" },
@@ -45,6 +56,8 @@ const shiftHours = x => ((minutes(x.end) - minutes(x.start) + 1440) % 1440) / 60
 const weeklyHours = s => Math.round(s.workDays.flatMap(w => w.shifts).reduce((h, x) => h + shiftHours(x), 0) * 10) / 10;
 const initials = n => n.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
 const statusBadge = s => `<span class="badge ${STATUS[s].badge}"><span class="dot ${s}"></span>${STATUS[s].label}</span>`;
+const assistBadge = s => `<span class="badge ${ASSISTANCE[s].badge}"><span class="dot ${ASSISTANCE[s].dot}"></span>${ASSISTANCE[s].label}</span>`;
+const loadAssistance = () => api("GET", "/api/management/employees/status").then(r => r.employeesStatus).catch(() => ({}));
 const empty = (ico, text) => `<div class="empty">${icon(ico)}${esc(text)}</div>`;
 const weekStrip = schedule => `<div class="week">${DAYS.map((d, i) =>
 	`<div class="${schedule.workDays.some(w => w.day === d && w.shifts.length) ? "on" : ""}">${DAY_SHORT[i][0]}</div>`).join("")}</div>`;
@@ -65,6 +78,10 @@ async function act(promise, okMsg) {
 	try { await promise; if (okMsg) toast(okMsg); return true; }
 	catch (e) { toast(e.message, "danger"); return false; }
 }
+
+// the server only knows IN/OUT; "away" is a local choice, so a checked-in user reloads as available
+const loadAttendance = (fallback = "offline") => !me.id ? Promise.resolve("offline")
+	: api("GET", `/api/management/employee/clock_in/${me.id}`).then(r => r.checkedIn ? "available" : "offline").catch(() => fallback);
 
 // ---------- boot ----------
 (async function init() {
@@ -89,7 +106,7 @@ async function act(promise, okMsg) {
 		const profile = account && (await api("GET", "/api/management/employees").catch(() => ({ employees: [] }))).employees.find(e => e.id === account.id);
 		if (account) Object.assign(me, { id: account.id }, profile && { ...fromApiProfile(profile), role, department: profile.department?.name ?? null });
 	}
-	attendance = (await api("GET", "/api/me/attendance").catch(() => ({ status: "offline" }))).status;
+	attendance = await loadAttendance();
 	settings.departments = await loadNamed("departments") ?? settings.departments ?? [];
 
 	document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !isAdmin()));
@@ -101,9 +118,12 @@ async function act(promise, okMsg) {
 	window.addEventListener("hashchange", route);
 	route();
 	checkShiftWarnings();
-	setInterval(checkShiftWarnings, 30_000);
+	setInterval(checkShiftWarnings, 20_000); // also the chime's repeat rate while a warning is up
 	setInterval(() => document.querySelectorAll("[data-clock]").forEach(el => el.textContent = new Date().toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" })), 1000);
-	if (isAdmin()) { const badges = () => refreshBadges().catch(() => {}); badges(); setInterval(badges, 30_000); }
+	if (isAdmin()) {
+		const badges = () => refreshBadges().catch(() => {}); badges(); setInterval(badges, 30_000);
+		watchAssistance(); setInterval(watchAssistance, 20_000);
+	}
 })();
 
 async function route() {
@@ -113,6 +133,26 @@ async function route() {
 	document.getElementById("view-title").textContent = TITLES[name];
 	viewEl.innerHTML = `<p class="muted">Loading…</p>`;
 	try { await VIEWS[name](); } catch (e) { viewEl.innerHTML = `<div class="alert danger">${icon("alert")}${esc(e.message)}</div>`; }
+}
+
+// Boss alerts: one toast + chime each time an employee enters a status in ALERTING; the team page re-renders on any change
+const lastAssistance = new Map();
+let assistancePrimed = false;
+async function watchAssistance() {
+	const [statuses, names] = await Promise.all([loadAssistance(),
+		api("GET", "/api/management/employees").then(r => new Map(r.employees.map(e => [e.id, e.name]))).catch(() => new Map())]);
+	const entries = Object.entries(statuses);
+	const fresh = entries.filter(([id, s]) => ALERTING.includes(s) && lastAssistance.get(id) !== s);
+	const changed = entries.some(([id, s]) => lastAssistance.get(id) !== s);
+	entries.forEach(([id, s]) => lastAssistance.set(id, s));
+	if (fresh.length) {
+		chime();
+		// on page load, summarize instead of firing one toast per person
+		if (!assistancePrimed && fresh.length > 1) toast(`${fresh.length} employees need attention — see Team`, "danger", "alert");
+		else fresh.forEach(([id, s]) => toast(`${names.get(id) ?? "An employee"}: ${ASSISTANCE[s].label}`, ASSISTANCE[s].badge || "warn", "alert"));
+	}
+	if (assistancePrimed && changed && location.hash === "#/team" && !document.querySelector("dialog[open]")) route();
+	assistancePrimed = true;
 }
 
 // Inbox counter = pending requests + today's misses. Only new pending requests pop up; misses are just logged.
@@ -171,9 +211,9 @@ function chime() {
 	});
 }
 const notified = new Set();
-// Yesterday's and today's shifts as absolute times; end <= start means it ends the next day.
+// Yesterday's, today's and tomorrow's shifts as absolute times; end <= start means it ends the next day.
 function shiftsAround(today) {
-	return [-1, 0].flatMap(offset => {
+	return [-1, 0, 1].flatMap(offset => { // yesterday: night shifts still running; tomorrow: a 00:05 start warns before midnight
 		const d = new Date(today); d.setDate(d.getDate() + offset); d.setHours(0, 0, 0, 0);
 		return shiftsOn(me.schedule, d).map(s => {
 			const start = d.getTime() + minutes(s.start) * 60000;
@@ -198,36 +238,46 @@ function checkShiftWarnings() {
 			<button class="btn ${inside ? "danger" : "primary"}" data-attend="${inside ? "check-out" : "check-in"}">
 			${icon("clock")} ${inside ? "Check out" : "Check in"}</button></div></div>`;
 		const key = `${start}-${msg.slice(0, 20)}`;
-		if (!notified.has(key)) {
+		chime(); // every check, so it keeps sounding until the user acts
+		if (!notified.has(key)) { // desktop popup only once per warning
 			notified.add(key);
-			chime();
 			if ("Notification" in window && Notification.permission === "granted") new Notification("ShiftShaper", { body: msg, icon: "img/logo.svg" });
 		}
 	}
 	const banner = document.getElementById("shift-banner");
 	banner.innerHTML = html;
-	banner.querySelectorAll("[data-attend]").forEach(b => b.onclick = () => attend(b.dataset.attend));
+	banner.querySelectorAll("[data-attend]").forEach(b => { b.disabled = attending; b.onclick = () => attend(b.dataset.attend); });
 }
 
+let attending = false; // one clock event at a time: a second click mid-request would send a duplicate IN/OUT
 async function attend(action) {
 	document.querySelector(".status-menu").open = false;
 	const msg = { "check-in": "Checked in — have a good shift!", "check-out": "Checked out. See you next time!" }[action];
 	if (!me.id) return toast("Your account isn't set up as an employee yet", "danger");
-	const type = action === "check-in" ? "IN" : "OUT";
-	if (!await act(api("POST", `/api/management/employee/clock_in/${me.id}`, { type, origin: "WEB" }), msg)) return;
-	// no attendance endpoint yet: trust our own clock-in until the server can tell us
-	attendance = await api("GET", "/api/me/attendance").then(r => r.status).catch(() => type === "IN" ? "available" : "offline");
-	renderStatus();
-	checkShiftWarnings();
-	if (location.hash.includes("today") || !location.hash) route();
+	if (attending) return;
+	attending = true;
+	document.querySelectorAll("[data-attend], [data-a]").forEach(b => b.disabled = true);
+	try {
+		const type = action === "check-in" ? "IN" : "OUT";
+		// if the read-back fails after a successful POST, trust what we just sent rather than showing "offline"
+		if (await act(api("POST", `/api/management/employee/clock_in/${me.id}`, { type, origin: "WEB" }), msg))
+			attendance = await loadAttendance(type === "IN" ? "available" : "offline");
+	} finally {
+		attending = false;
+		renderStatus(); // redraws every attend button, enabled again
+		checkShiftWarnings();
+		if (location.hash.includes("today") || !location.hash) route();
+	}
 }
 
 // ---------- views ----------
 const VIEWS = {
 	async today() {
-		const daysOff = await api("GET", "/api/me/days-off");
+		// shortcut: days off have no backend yet, so a 404 means "none"; drop the catch once the endpoint exists
+		const daysOff = await api("GET", "/api/me/days-off").catch(() => []);
 		const used = daysOff.filter(d => d.status === "APPROVED").reduce((n, d) => n + d.dates.length, 0);
-		const today = shiftsOn(me.schedule, new Date());
+		const midnight = new Date().setHours(0, 0, 0, 0); // shifts overlapping today, so a night shift from yesterday still shows
+		const today = shiftsAround(new Date()).filter(x => x.end > midnight && x.start < midnight + 86400000).map(x => x.s);
 		const next = (() => {
 			for (let i = 1; i <= 7; i++) { const d = new Date(); d.setDate(d.getDate() + i); const s = shiftsOn(me.schedule, d); if (s.length) return { d, s }; }
 		})();
@@ -272,7 +322,7 @@ const VIEWS = {
 
 		const draw = async () => {
 			const person = state.who === me.id ? me : employees.find(e => e.id === state.who);
-			const daysOff = state.who === me.id ? await api("GET", "/api/me/days-off") : (await api("GET", "/api/days-off")).filter(d => d.employeeId === state.who);
+			const daysOff = await (state.who === me.id ? api("GET", "/api/me/days-off") : api("GET", "/api/days-off").then(all => all.filter(d => d.employeeId === state.who))).catch(() => []); // shortcut: no days-off backend yet
 			const offMap = new Map(daysOff.filter(d => d.status !== "DENIED").flatMap(d => d.dates.map(x => [x, d.status])));
 			const own = state.who === me.id;
 			const first = new Date(); first.setDate(1); first.setMonth(first.getMonth() + state.offset);
@@ -346,12 +396,12 @@ const VIEWS = {
 	},
 
 	async team() {
-		const [{ accounts }, profiles] = await Promise.all([api("GET", ACCOUNTS_URL), api("GET", "/api/management/employees").then(r => r.employees.map(fromApiProfile)).catch(() => [])]);
+		const [{ accounts }, profiles, assistance] = await Promise.all([api("GET", ACCOUNTS_URL), api("GET", "/api/management/employees").then(r => r.employees.map(fromApiProfile)).catch(() => []), loadAssistance()]);
 		for (const id of removing) if (!accounts.some(a => a.id === id)) removing.delete(id); // registration caught up
 		const employees = accounts.filter(a => !removing.has(a.id)).map(a => {
 			const p = profiles.find(e => e.id === a.id);
 			return {
-				status: "offline", contract: blankContract(), schedule: { workDays: [] }, ...p,
+				contract: blankContract(), schedule: { workDays: [] }, ...p, status: assistance[a.id] ?? "OFF",
 				department: nameOf(p?.department), role: nameOf(p?.role),
 				id: a.id, username: a.username, accountRole: a.accountRole, name: p?.name || a.username, configured: !!p,
 			};
@@ -361,10 +411,10 @@ const VIEWS = {
 		if (teamDept !== "all" && !groups.has(teamDept)) teamDept = "all";
 		const order = teamDept === "all" ? all : [teamDept];
 		const shown = order.flatMap(d => groups.get(d));
-		const counts = Object.fromEntries(Object.keys(STATUS).map(s => [s, shown.filter(e => e.status === s).length]));
+		const counts = Object.fromEntries(Object.keys(ASSISTANCE).map(s => [s, shown.filter(e => e.configured && e.status === s).length]));
 		viewEl.innerHTML = `
 		<div class="row between" style="margin-bottom:1.5rem">
-			<div class="row">${Object.keys(STATUS).map(s => `${statusBadge(s)} <b style="margin-right:1em">${counts[s]}</b>`).join("")}</div>
+			<div class="row">${Object.keys(ASSISTANCE).filter(s => counts[s]).map(s => `${assistBadge(s)} <b style="margin-right:1em">${counts[s]}</b>`).join("") || `<span class="muted">Nobody set up yet</span>`}</div>
 			<div class="row">${icon("building")}<select id="dept-filter" style="width:auto" aria-label="Filter by department">
 				<option value="all">All departments (${employees.length})</option>
 				${all.map(d => `<option value="${esc(d)}" ${d === teamDept ? "selected" : ""}>${esc(d)} (${groups.get(d).length})</option>`).join("")}</select></div>
@@ -373,10 +423,10 @@ const VIEWS = {
 			<div class="dept">
 				<h2 class="dept-title">${icon("building")} ${esc(dept)} <span class="badge">${groups.get(dept).length}</span></h2>
 				<div class="emp-grid">${groups.get(dept).map(e => `
-					<div class="card emp ${e.status}" data-id="${e.id}" tabindex="0">
+					<div class="card emp ${e.configured ? ASSISTANCE[e.status].dot : ""}" data-id="${e.id}" tabindex="0">
 						<div class="row"><div class="avatar">${initials(e.name)}</div>
 							<div class="grow"><b>${esc(e.name)}</b><br><small class="muted">@${esc(e.username)}${e.accountRole === "ADMIN" ? " · admin" : ""}${e.role ? ` · ${esc(e.role)}` : ""}</small></div></div>
-						<div class="row between" style="margin-top:.8em">${e.configured ? statusBadge(e.status) : `<span class="badge warn">${icon("alert")} Not set up</span>`}<small class="muted">${weeklyHours(e.schedule)}h / week</small></div>
+						<div class="row between" style="margin-top:.8em">${e.configured ? assistBadge(e.status) : `<span class="badge warn">${icon("alert")} Not set up</span>`}<small class="muted">${weeklyHours(e.schedule)}h / week</small></div>
 						${weekStrip(e.schedule)}
 					</div>`).join("")}</div>
 			</div>`).join("")}`;
@@ -616,7 +666,7 @@ async function openEmployee(e) {
 	document.getElementById("dlg-title").textContent = e.name;
 	const body = document.getElementById("dlg-body");
 	body.innerHTML = `
-		<div class="row" style="margin-bottom:1.2em">${e.configured === false ? "" : statusBadge(e.status)}<span class="muted">@${esc(e.username)}</span></div>
+		<div class="row" style="margin-bottom:1.2em">${e.configured === false ? "" : assistBadge(e.status)}<span class="muted">@${esc(e.username)}</span></div>
 		${e.configured === false ? `<div class="alert" style="margin-bottom:1.2em">${icon("alert")}No employee is assigned to this account yet. Fill in the details below to set one up, or delete the account.</div>` : ""}
 		<div class="field"><label for="f-name">${icon("user")} Name</label><input id="f-name" required value="${esc(e.name)}" autocomplete="off"></div>
 		<div class="field"><label for="f-role">${icon("briefcase")} Role</label>${roles.length
