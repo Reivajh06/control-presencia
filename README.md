@@ -91,7 +91,7 @@ communication-service is a library without a runnable jar, so its entry point ru
 The root [`pom.xml`](pom.xml) is an aggregator: one command builds, tests and installs all five modules in the right order. It only builds them; the modules are still started one by one, as above.
 
 ```bash
-mvn clean install                # add -DskipTests to skip the 89 tests
+mvn clean install                # add -DskipTests to skip the 99 tests
 ```
 
 Stop the running services before `mvn clean`: on Windows a running jar is locked and `clean` cannot delete it.
@@ -347,9 +347,16 @@ Rotation is expressed by which weekdays carry which slots. `ShiftEvaluator.slots
 
 An employee **must** have a schedule: assigning an employee without one is rejected, and so is clocking in with an empty one.
 
-In the frontend, the admin builds schedules from **templates** (`CONTINUOUS`, `SPLIT`, `ROTATING`, `ON_CALL`) or by hand per day.
+### Schedule templates
 
-> TODO: templates are only in the frontend mock for now (see [Known limits](#16-known-limits)).
+A **template** is a named weekly schedule, such as *Cook*, *Receptionist* or *Night nurse*: most workplaces give everyone in a job the same basic schedule. The admin creates them in *Settings* and, when setting up an employee, applies one to fill in the weekly schedule, which can still be adjusted by hand before saving.
+
+Applying a template **copies** its schedule into the employee; the employee keeps no reference to it. So:
+
+- deleting or recreating a template never changes an existing employee's schedule, nor how their past clock-ins are judged;
+- the status and history evaluation only ever see a `Schedule`, exactly as before templates existed.
+
+Templates live in management's `schedule_templates` table (`name` is the key, compared ignoring case; the schedule is stored as JSON). Their name must be unique, and a template must have at least one work day, because an employee with an empty schedule cannot clock in.
 
 ---
 
@@ -447,6 +454,7 @@ Services publish to the topic exchange `shiftshaper.events`. Each event type has
 | `DEPARTMENT_REGISTRATION`, `DEPARTMENT_REMOVAL` | `department.registered`, `department.removed` | management |
 | `CLOCK_IN` | `employee.clock_in` | management |
 | `TOLERANCE_CHANGED` | `tolerance.changed` | management |
+| `TEMPLATE_REGISTRATION`, `TEMPLATE_REMOVAL` | `template.registration`, `template.removal` | management |
 
 | Subscriber | Topic | Does |
 | --- | --- | --- |
@@ -497,6 +505,9 @@ The frontend's view of the contract, with bodies, is at the top of [`api.js`](ma
 | `GET` `POST` | `/api/management/tolerance` | Read / change the tolerance `{toleranceMinutes}` |
 | `GET` | `/api/management/roles`, `/departments` | Lists |
 | `POST` `DELETE` | `/api/management/role/{name}`, `/department/{name}` | Create / delete (a role in use cannot be deleted) |
+| `GET` | `/api/management/templates` | All schedule templates `{templates: [{name, schedule}]}` |
+| `POST` | `/api/management/template` | Create a template `{name, schedule}` (400 if the name exists, ignoring case, or the schedule has no work days) |
+| `DELETE` | `/api/management/template/{template_name}` | Delete a template (404 if it does not exist; employees keep their schedules) |
 
 ### datahub
 
@@ -635,6 +646,7 @@ classDiagram
     class Shift
     class TimeSlot { LocalTime start; Duration duration }
     class ClockIn { UUID id; ClockInType type; String timestamp; Origin origin }
+    class ScheduleTemplate { String name }
 
     Account "1" -- "0..1" Employee : same id
     Employee --> Role
@@ -645,12 +657,14 @@ classDiagram
     WorkDay --> "*" Shift
     Shift --> "1..*" TimeSlot
     Employee "1" -- "*" ClockIn
+    ScheduleTemplate --> Schedule
 ```
 
 - **Person:** an `Account` (registration) and an `Employee` (management) share the same id. An account without an employee can log in but has not been set up yet.
 - **Contract or assignment (REQ 8):** `Contract` gives the period in which the schedule applies; clock-ins outside it are rejected.
 - **Incidents:** derived from clock-ins and the schedule by `ShiftEvaluator` (`LATE`, `EARLY_LEAVE`, `OUT_OF_SCHEDULE`, `NO_CHECKOUT`) and by the live status (`ABSENT`, `CHECKOUT_PENDING`, `LEFT_EARLY`), never stored.
-- Role names are stored lowercase; department names keep their case.
+- **Templates:** a `ScheduleTemplate` owns its own `Schedule`. Applying it copies that schedule into an `Employee`, so there is no link between the two.
+- **Names:** role, department and template names keep the spelling they were created with but are compared ignoring case (`COLLATE NOCASE`): *kitchen* finds *Kitchen*, and creating *KITCHEN* next to it is a conflict. Employees and events always carry the stored spelling.
 
 ---
 
@@ -724,8 +738,8 @@ cd <module> && mvn test     # one module
 | communication-service | `RabbitMqEventBrokerTest` | 3 | Publish/subscribe and topic routing (skipped if RabbitMQ is not running) |
 | datahub | `DatalakeSubscriptionTest`, `EmployeeHistoryTest` | 10 | Every event reaches the datalake; history pairing, night shifts at the edge of the range, open shifts, optional filters, incidents with the schedule and tolerance of their day |
 | registration-service | `SqliteRegistrationDatabaseTest`, `RegistrationEndpointsTest` | 23 | Accounts, tokens, sessions, login/logout, all error cases |
-| management-service | `SqliteManagementDatabaseTest`, `ManagementEndpointsTest`, `EmployeeStatusEvaluatorTest` | 35 | Clock-in rules (duplicate, out without in, no schedule, outside the contract), employees, roles, departments, status evaluation including `LEFT_EARLY` |
-| **Total** | | **89** | **All passing** (run 2026-12-17) |
+| management-service | `SqliteManagementDatabaseTest`, `ManagementEndpointsTest`, `EmployeeStatusEvaluatorTest` | 45 | Clock-in rules (duplicate, out without in, no schedule, outside the contract), employees, roles, departments, schedule templates (missing or empty data, duplicate names, delete), role and department names ignoring case, status evaluation including `LEFT_EARLY` |
+| **Total** | | **99** | **All passing** (run 2026-12-17) |
 
 ### Manual checks
 
@@ -754,7 +768,8 @@ Run on 2026-12-17 against a fresh `git clone -b develop` (commit `23e9110`) with
 - **History of deleted employees** is only in the datalake; management deletes their rows.
 - **Forgotten checkouts are not corrected.** While a shift is open it is flagged (`CHECKOUT_PENDING` live, `NO_CHECKOUT` in the history). But an IN after an IN is rejected, so the employee clocks out the next time they come: that pair becomes one very long shift with no incident, and its hours are counted as they are. Admin corrections of clock-ins are not implemented.
 - **Shifts last less than a day.** Slots are looked up for yesterday, today and tomorrow, both live and in the history.
-- **Templates and days off** exist in the frontend (mock) but have no backend endpoints yet.
+- **Days off** exist in the frontend (mock) but have no backend endpoints yet.
+- **Templates cannot be edited.** There is no update endpoint: to change one, delete it and create it again.
 - **Tolerance** is kept in memory and goes back to 10 minutes on restart without publishing an event, so after a restart the history keeps judging with the last logged change while the live status uses 10 minutes.
 - **Passwords** are hashed with plain SHA-256 (no salt). Acceptable for a course project, not for production.
 

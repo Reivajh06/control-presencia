@@ -66,7 +66,7 @@ class RabbitMqEventBrokerTest {
 		broker.publish(sent);
 		Event got = received.poll(5, TimeUnit.SECONDS);
 		assertEquals(sent.id(), got.id());
-		assertEquals(new Role("cook"), got.contentAs(Role.class));
+		assertEquals(new Role("Cook"), got.contentAs(Role.class));
 	}
 
 	@Test

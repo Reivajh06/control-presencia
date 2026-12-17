@@ -27,16 +27,13 @@ public class DeleteRoleOperator implements EndpointOperator<Void, Void> {
 	public Void run(EndpointContext ctx, Void input) {
 		String roleName = ctx.pathParams().get("role_name");
 
-		if(database.role(roleName).isEmpty()) {
-			throw new EndpointException(HttpStatus.NOT_FOUND, "Role of name %s does not exists".formatted(roleName));
-		}
+		Role role = database.role(roleName)
+				.orElseThrow(() -> new EndpointException(HttpStatus.NOT_FOUND, "Role of name %s does not exists".formatted(roleName)));
 
 		List<Role> rolesInUse = database.employees().stream()
 				.map(Employee::role)
 				.distinct()
 				.toList();
-
-		Role role = new Role(roleName);
 
 		if(rolesInUse.contains(role)) {
 			throw new EndpointException(HttpStatus.CONFLICT, "Specified role %s is currently in use. Unassign employees first".formatted(roleName));

@@ -24,11 +24,9 @@ public class DeleteDepartmentOperator implements EndpointOperator<Void, Void> {
 	public Void run(EndpointContext ctx, Void input) {
 		String departmentName = ctx.pathParams().get("department_name");
 
-		if(database.department(departmentName).isEmpty()) {
-			throw new EndpointException(HttpStatus.NOT_FOUND, "Department of name %s does not exists".formatted(departmentName));
-		}
+		Department department = database.department(departmentName)
+				.orElseThrow(() -> new EndpointException(HttpStatus.NOT_FOUND, "Department of name %s does not exists".formatted(departmentName)));
 
-		Department department = new Department(departmentName);
 		database.removeDepartment(department);
 		eventBroker.publish(Event.of(EventType.DEPARTMENT_REMOVAL, department));
 		return null;

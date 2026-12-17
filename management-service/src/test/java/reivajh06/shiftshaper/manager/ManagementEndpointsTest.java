@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import reivajh06.shiftshaper.FakeContext;
 import reivajh06.shiftshaper.RecordingBroker;
+import reivajh06.shiftshaper.architecture.domain.model.Department;
+import reivajh06.shiftshaper.architecture.domain.model.Role;
 import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.infrastructure.http.EndpointHandler;
 import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
@@ -251,7 +253,43 @@ class ManagementEndpointsTest {
 		assertFalse(call(new GetDepartmentsOperator(db), new FakeContext()).response.contains("Kitchen"));
 	}
 
+	@Test
+	void department_names_compare_ignoring_case_but_keep_their_spelling() {
+		assertEquals(CONFLICT, call(new CreateDepartmentOperator(db, broker), new FakeContext().path("department_name", "KITCHEN")).status);
+		String id = UUID.randomUUID().toString();
+		assertNull(assignRaw(id, employeeJson("Ana", "cook", OFFICE_WEEK).replace("Kitchen", "kitchen")).status);
+		assertEquals("Kitchen", db.employee(UUID.fromString(id)).orElseThrow().department().name());
+		assertTrue(call(new GetEmployeesOperator(db), new FakeContext()).response.contains("\"name\":\"Kitchen\""));
+	}
+
+	@Test
+	void deleting_a_department_in_another_case_removes_it_and_publishes_its_stored_name() {
+		String id = assign(OFFICE_WEEK);
+		assertNull(call(new DeleteDepartmentOperator(db, broker), new FakeContext().path("department_name", "kitchen")).status);
+		assertEquals("Kitchen", broker.published.getLast().contentAs(Department.class).name());
+		assertTrue(db.departments().isEmpty());
+		assertNull(db.employee(UUID.fromString(id)).orElseThrow().department(), "ON DELETE SET NULL still applies");
+	}
+
 	// ---------- roles ----------
+
+	@Test
+	void role_names_compare_ignoring_case_but_keep_their_spelling() {
+		assertNull(call(new CreateRoleOperator(db, broker), new FakeContext().path("role_name", "Head Chef")).status);
+		assertEquals(CONFLICT, call(new CreateRoleOperator(db, broker), new FakeContext().path("role_name", "HEAD CHEF")).status);
+		String id = UUID.randomUUID().toString();
+		assertNull(assignRaw(id, employeeJson("Ana", "head chef", OFFICE_WEEK)).status);
+		assertEquals("Head Chef", db.employee(UUID.fromString(id)).orElseThrow().role().name());
+		assertEquals(CONFLICT, call(new DeleteRoleOperator(db, broker), new FakeContext().path("role_name", "HEAD chef")).status, "still in use in another case");
+	}
+
+	@Test
+	void deleting_a_role_in_another_case_publishes_its_stored_name() {
+		call(new CreateRoleOperator(db, broker), new FakeContext().path("role_name", "Waiter"));
+		assertNull(call(new DeleteRoleOperator(db, broker), new FakeContext().path("role_name", "waiter")).status);
+		assertEquals("Waiter", broker.published.getLast().contentAs(Role.class).name());
+		assertTrue(db.role("Waiter").isEmpty());
+	}
 
 	@Test
 	void roles_are_listed_and_an_unused_one_can_be_deleted() {

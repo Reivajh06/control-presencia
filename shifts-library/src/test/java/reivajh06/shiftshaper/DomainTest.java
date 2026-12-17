@@ -57,8 +57,8 @@ class DomainTest {
 	}
 
 	@Test
-	void role_names_are_case_insensitive() {
-		assertEquals(new Role("cook"), new Role("COOK"));
+	void role_names_keep_their_spelling() {
+		assertEquals("Cook", new Role("Cook").name());
 	}
 
 	@Test

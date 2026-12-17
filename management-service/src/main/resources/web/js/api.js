@@ -18,7 +18,7 @@
 //            Event {id, type:"MISSED_CHECK_IN"|"MISSED_CHECK_OUT"|"LATE_CHECK_IN"|"DAY_OFF_REQUEST", employeeName, date:"yyyy-mm-dd", time?, expected?, detail?}
 //   POST   /api/registration/token -> {token: {value, createdAt}}   (admin; served by registration-service, no list endpoint)
 //   GET    /api/management/roles | /departments   -> {roles:[{name}]} | {departments:[{name}]}   (admin)
-//   POST | DELETE /api/management/role/{name} | /department/{name}   (admin; role names are stored lowercase)
+//   POST | DELETE /api/management/role/{name} | /department/{name}   (admin; names keep their spelling and compare ignoring case)
 //   GET    /api/management/tolerance -> {toleranceMinutes}   (falls back to 10 min if unreachable)
 //   POST   /api/management/tolerance {toleranceMinutes}   (admin; > 0; in memory, back to 10 on restart)
 //   GET    /api/management/templates            -> {templates:[{name, schedule}]}   (admin; schedule = the domain Schedule JSON)
@@ -147,9 +147,9 @@ async function mockApi(method, path, body) {
 	const named = path.match(/^\/api\/management\/(role|department)\/(.+)$/);
 	if (named) {
 		const list = named[1] === "role" ? db.roles : db.departments;
-		const name = named[1] === "role" ? decodeURIComponent(named[2]).toLowerCase() : decodeURIComponent(named[2]);
-		if (method === "POST") { if (list.some(x => x.name === name)) throw new Error(`${named[1]} ${name} already exists`); list.push({ name }); }
-		if (method === "DELETE") { const i = list.findIndex(x => x.name === name); if (i >= 0) list.splice(i, 1); }
+		const name = decodeURIComponent(named[2]), same = x => x.name.toLowerCase() === name.toLowerCase();
+		if (method === "POST") { if (list.some(same)) throw new Error(`${named[1]} ${name} already exists`); list.push({ name }); }
+		if (method === "DELETE") { const i = list.findIndex(same); if (i >= 0) list.splice(i, 1); }
 		return null;
 	}
 	switch (route) {

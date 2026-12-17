@@ -38,13 +38,13 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 		execute(
 				"""
 				CREATE TABLE IF NOT EXISTS roles (
-				    name TEXT PRIMARY KEY NOT NULL
+				    name TEXT PRIMARY KEY NOT NULL COLLATE NOCASE
 				);
 				""");
 		execute(
 				"""
 				CREATE TABLE IF NOT EXISTS departments (
-				    name TEXT PRIMARY KEY NOT NULL
+				    name TEXT PRIMARY KEY NOT NULL COLLATE NOCASE
 				);
 				""");
 		execute(

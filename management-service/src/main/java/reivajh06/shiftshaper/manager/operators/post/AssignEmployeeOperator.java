@@ -31,10 +31,10 @@ public class AssignEmployeeOperator implements EndpointOperator<EmployeeCreation
 		Employee employee = new Employee(
 				ctx.uuidPathParam("account_id"),
 				input.name(),
-				input.role(),
+				database.role(input.role().name()).orElseThrow(),
 				input.contract(),
 				input.schedule(),
-				input.department()
+				input.department() == null ? null : database.department(input.department().name()).orElseThrow()
 		);
 
 		if(database.employee(employee.id()).isPresent()) successCode = HttpStatus.CREATED;
