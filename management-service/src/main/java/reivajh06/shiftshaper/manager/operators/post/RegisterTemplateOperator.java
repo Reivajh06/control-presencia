@@ -24,6 +24,10 @@ public class RegisterTemplateOperator implements EndpointOperator<ScheduleTempla
 
 	@Override
 	public Void run(EndpointContext ctx, ScheduleTemplateRequest input) {
+		if(input == null) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Endpoint request must have a body!");
+		}
+
 		if(input.name() == null || input.name().isEmpty()) {
 			throw new EndpointException(HttpStatus.BAD_REQUEST, "A schedule template must have a name!");
 		}

@@ -147,8 +147,8 @@ class ManagementEndpointsTest {
 
 	@Test
 	void tolerance_must_be_positive_and_changes_are_published() {
-		assertEquals(BAD_REQUEST, call(new ModifyAssistanceToleranceOperator(broker, tolerance), new FakeContext().body("{\"toleranceMinutes\":0}")).status);
-		assertNull(call(new ModifyAssistanceToleranceOperator(broker, tolerance), new FakeContext().body("{\"toleranceMinutes\":15}")).status);
+		assertEquals(BAD_REQUEST, call(new ModifyAssistanceToleranceOperator(tolerance, broker), new FakeContext().body("{\"toleranceMinutes\":0}")).status);
+		assertNull(call(new ModifyAssistanceToleranceOperator(tolerance, broker), new FakeContext().body("{\"toleranceMinutes\":15}")).status);
 		assertEquals("{\"toleranceMinutes\":15}", call(new GetAssistanceToleranceOperator(tolerance), new FakeContext()).response);
 		assertEquals(EventType.TOLERANCE_CHANGED, broker.published.getLast().type());
 	}
@@ -266,7 +266,69 @@ class ManagementEndpointsTest {
 		assertEquals("{\"toleranceMinutes\":10}", call(new GetAssistanceToleranceOperator(tolerance), new FakeContext()).response);
 	}
 
+	// ---------- schedule templates ----------
+
+	@Test
+	void templates_start_empty() {
+		assertEquals("{\"templates\":[]}", call(new GetTemplatesOperator(db), new FakeContext()).response);
+	}
+
+	@Test
+	void template_is_stored_listed_with_its_schedule_and_published() {
+		assertNull(registerTemplate("Cook", OFFICE_WEEK).status);
+		assertEquals(EventType.TEMPLATE_REGISTRATION, broker.published.getLast().type());
+		String list = call(new GetTemplatesOperator(db), new FakeContext()).response;
+		assertTrue(list.contains("\"name\":\"Cook\"") && list.contains("\"start\":\"09:00\"") && list.contains("PT8H"), list);
+	}
+
+	@Test
+	void template_without_name_schedule_or_work_days_is_a_400() {
+		assertEquals(BAD_REQUEST, call(new RegisterTemplateOperator(db, broker), new FakeContext().body("{\"schedule\":%s}".formatted(OFFICE_WEEK))).status, "no name");
+		assertEquals(BAD_REQUEST, registerTemplate("", OFFICE_WEEK).status, "empty name");
+		assertEquals(BAD_REQUEST, call(new RegisterTemplateOperator(db, broker), new FakeContext().body("{\"name\":\"Cook\"}")).status, "no schedule");
+		assertEquals(BAD_REQUEST, registerTemplate("Cook", "{\"workDays\":[]}").status, "no work days");
+		assertEquals(BAD_REQUEST, call(new RegisterTemplateOperator(db, broker), new FakeContext().body("not json")).status, "malformed");
+		assertEquals(BAD_REQUEST, call(new RegisterTemplateOperator(db, broker), new FakeContext()).status, "no body");
+		assertTrue(db.templates().isEmpty());
+		assertFalse(broker.types().contains(EventType.TEMPLATE_REGISTRATION));
+	}
+
+	@Test
+	void duplicate_template_name_is_rejected_ignoring_case() {
+		registerTemplate("Cook", OFFICE_WEEK);
+		FakeContext dup = registerTemplate("cook", OFFICE_WEEK);
+		assertEquals(BAD_REQUEST, dup.status);
+		assertTrue(dup.response.contains("already exists"), dup.response);
+		assertEquals(1, db.templates().size());
+	}
+
+	@Test
+	void deleting_a_template_removes_it_and_frees_the_name() {
+		registerTemplate("Cook", OFFICE_WEEK);
+		assertNull(deleteTemplate("COOK").status, "names match ignoring case");
+		assertEquals(EventType.TEMPLATE_REMOVAL, broker.published.getLast().type());
+		assertTrue(db.templates().isEmpty());
+		assertEquals(NOT_FOUND, deleteTemplate("Cook").status, "already gone");
+		assertNull(registerTemplate("Cook", OFFICE_WEEK).status, "name can be reused");
+	}
+
+	@Test
+	void deleting_a_template_does_not_touch_employees_who_got_its_schedule() {
+		registerTemplate("Cook", OFFICE_WEEK);
+		String id = assign(OFFICE_WEEK);
+		deleteTemplate("Cook");
+		assertEquals(1, db.employee(UUID.fromString(id)).orElseThrow().schedule().daysWorked().size());
+	}
+
 	// ---------- helpers ----------
+
+	private FakeContext registerTemplate(String name, String scheduleJson) {
+		return call(new RegisterTemplateOperator(db, broker), new FakeContext().body("{\"name\":\"%s\",\"schedule\":%s}".formatted(name, scheduleJson)));
+	}
+
+	private FakeContext deleteTemplate(String name) {
+		return call(new DeleteTemplateOperator(db, broker), new FakeContext().path("template_name", name));
+	}
 
 	private String assign(String scheduleJson) {
 		String id = UUID.randomUUID().toString();
