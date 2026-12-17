@@ -11,6 +11,7 @@ import reivajh06.shiftshaper.infrastructure.javalin.JavalinEndpointContext;
 import reivajh06.shiftshaper.manager.operators.delete.DeleteDepartmentOperator;
 import reivajh06.shiftshaper.manager.operators.delete.DeleteEmployeeOperator;
 import reivajh06.shiftshaper.manager.operators.delete.DeleteRoleOperator;
+import reivajh06.shiftshaper.manager.operators.delete.DeleteTemplateOperator;
 import reivajh06.shiftshaper.manager.operators.get.*;
 import reivajh06.shiftshaper.manager.operators.post.*;
 
@@ -54,6 +55,7 @@ public class ManagementApi extends JavalinApi {
 		config.routes.delete("/api/management/employee/{employee_id}", c -> EndpointHandler.of(new DeleteEmployeeOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 		config.routes.delete("/api/management/role/{role_name}", c -> EndpointHandler.of(new DeleteRoleOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 		config.routes.delete("/api/management/department/{department_name}", c -> EndpointHandler.of(new DeleteDepartmentOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
+		config.routes.delete("/api/management/template/{template_name}", c -> EndpointHandler.of(new DeleteTemplateOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 	}
 
 	private void configureGetEndpoints(JavalinConfig config) {

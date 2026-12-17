@@ -18,7 +18,8 @@ public enum EventType {
 	LOGOUT("account.logout"),
 	CLOCK_IN("employee.clock_in"),
 	TOLERANCE_CHANGED("tolerance.changed"),
-	TEMPLATE_REGISTRATION("template.registration");
+	TEMPLATE_REGISTRATION("template.registration"),
+	TEMPLATE_REMOVAL("template.removal");
 
 	private final String topic;
 
