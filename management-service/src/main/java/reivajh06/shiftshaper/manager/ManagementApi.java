@@ -65,6 +65,7 @@ public class ManagementApi extends JavalinApi {
 		config.routes.get("/api/management/tolerance", c -> EndpointHandler.of(new GetAssistanceToleranceOperator(tolerance)).handle(JavalinEndpointContext.of(c)));
 		config.routes.get("/api/management/employee/clock_in/{employee_id}", c -> EndpointHandler.of(new GetEmployeeAssistanceOperator(managementDatabase)).handle(JavalinEndpointContext.of(c)));
 		config.routes.get("/api/management/employees/status", c -> EndpointHandler.of(new GetEmployeesStatusOperator(managementDatabase, tolerance)).handle(JavalinEndpointContext.of(c)));
+		config.routes.get("/api/management/templates", c -> EndpointHandler.of(new GetTemplatesOperator(managementDatabase)).handle(JavalinEndpointContext.of(c)));
 	}
 
 	private void configurePostEndpoints(JavalinConfig config) {

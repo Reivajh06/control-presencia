@@ -346,6 +346,11 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 				: Optional.of(result.getFirst());
 	}
 
+	@Override
+	public List<ScheduleTemplate> templates() {
+		return tableContent("schedule_templates", toTemplate());
+	}
+
 	private ResultMapper<ClockIn> toClockIn() {
 		return r -> {
 			try {

@@ -49,4 +49,6 @@ public interface ManagementDatabase {
 	List<ClockIn> clockInsOf(UUID employeeId);
 
 	Optional<ClockIn> lastClockInOf(UUID employeeId);
+
+	List<ScheduleTemplate> templates();
 }

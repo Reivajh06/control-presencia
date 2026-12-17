@@ -36,6 +36,10 @@ public class RegisterTemplateOperator implements EndpointOperator<ScheduleTempla
 			throw new EndpointException(HttpStatus.BAD_REQUEST, "Template of name %s already exists!".formatted(input.name()));
 		}
 
+		if(input.schedule().workDays().isEmpty()) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Schedule template contains no days worked!");
+		}
+
 		ScheduleTemplate template = new ScheduleTemplate(input.name(), input.schedule());
 		database.registerTemplate(template);
 		eventBroker.publish(Event.of(EventType.TEMPLATE_REGISTRATION, template));
