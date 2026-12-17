@@ -61,7 +61,7 @@ docker compose up -d --wait
 **2. Build every module once** with the root `pom.xml`. It builds and installs the five modules in dependency order:
 
 ```bash
-mvn install -DskipTests          # drop -DskipTests to also run the 99 tests
+mvn install -DskipTests          # drop -DskipTests to also run the 108 tests
 ```
 
 **3. Start the modules in this order, one terminal each**, waiting for each to finish starting before the next:
@@ -81,6 +81,14 @@ java -jar registration-service/target/registration-service-1.0-SNAPSHOT.jar
 | 4 | registration-service | 6262 | Login page; on the first start it prints the registration token |
 
 In IntelliJ, the same thing: after step 2, run the four entry points (`CommunicationEntrypoint`, `DatahubEntrypoint`, `ManagementEntrypoint`, `RegistrationEntrypoint`) in that order, with the repository root as the working directory (the default).
+
+Without arguments every module uses the defaults below. To change them, pass optional positional arguments: `[port] [database path] [event broker port]` (communication-service takes only `[event broker port]`). They are positional, so to set the broker port pass the first two as well:
+
+```bash
+java -jar management-service/target/management-service-1.0-SNAPSHOT.jar 7363 data/management.db 5673
+```
+
+A wrong argument (a port that is not a number, a port already in use, an unreachable broker) stops the module with an error instead of leaving it half started. If you change a service's port, change its `upstream` in [nginx/default.conf](nginx/default.conf) too, or `localhost:8000` will not reach it.
 
 **4. Open http://localhost:8000.** On the first start the registration-service console prints a **registration token**. Sign up with it: that first account is the **admin**. To fill the app with fictional people instead, run `python scripts/seed_demo.py` (see [Demo data](#demo-data)).
 
@@ -138,12 +146,14 @@ Because everything is served from `localhost:8000`, the browser sees a single or
 
 All paths are relative to the working directory (run the services from the repository root). `temp/` is git-ignored and created on start.
 
-| What | Default |
-| --- | --- |
-| Registration database | `temp/registration.db` (SQLite) |
-| Management database | `temp/management.db` (SQLite) |
-| Datalake | `temp/datalake/<event_type>/<yyyy-mm-dd>.jsonl` |
-| RabbitMQ host | `localhost` |
+| What | Default | Argument |
+| --- | --- | --- |
+| HTTP port | datahub 6464, management 6363, registration 6262 | 1st |
+| Registration database | `temp/registration.db` (SQLite) | 2nd |
+| Management database | `temp/management.db` (SQLite) | 2nd |
+| Datalake | `temp/datalake/<event_type>/<yyyy-mm-dd>.jsonl` | 2nd (the folder) |
+| RabbitMQ port | `5672` | 3rd (1st for communication-service) |
+| RabbitMQ host | `localhost` | fixed |
 
 To start from scratch, stop the services and delete `temp/`.
 
@@ -726,12 +736,12 @@ cd <module> && mvn test     # one module
 
 | Module | Suite | Count | Covers |
 | --- | --- | --- | --- |
-| shifts-library | `DomainTest`, `InfrastructureTest`, `ShiftEvaluatorTest` | 18 | Schedule model, slots across midnight, endpoint handler errors, JSON, shift incidents for office, restaurant and hospital schedules |
-| communication-service | `RabbitMqEventBrokerTest` | 3 | Publish/subscribe and topic routing (skipped if RabbitMQ is not running) |
-| datahub | `DatalakeSubscriptionTest`, `EmployeeHistoryTest` | 10 | Every event reaches the datalake; history pairing, night shifts at the edge of the range, open shifts, optional filters, incidents with the schedule and tolerance of their day |
-| registration-service | `SqliteRegistrationDatabaseTest`, `RegistrationEndpointsTest` | 23 | Accounts, tokens, sessions, login/logout, all error cases |
-| management-service | `SqliteManagementDatabaseTest`, `ManagementEndpointsTest`, `EmployeeStatusEvaluatorTest` | 45 | Clock-in rules (duplicate, out without in, no schedule, outside the contract), employees, roles, departments, schedule templates (missing or empty data, duplicate names, delete), role and department names ignoring case, status evaluation including `LEFT_EARLY` |
-| **Total** | | **99** | **All passing** (run 2026-12-17) |
+| shifts-library | `DomainTest`, `InfrastructureTest`, `ShiftEvaluatorTest`, `ArgumentsHandlerTest` | 22 | Command-line arguments, schedule model, slots across midnight, endpoint handler errors, JSON, shift incidents for office, restaurant and hospital schedules |
+| communication-service | `RabbitMqEventBrokerTest`, `RabbitMqEventBrokerPortTest` | 5 | Publish/subscribe and topic routing, connecting to the given or default port (tests that need RabbitMQ are skipped if it is not running) |
+| datahub | `DatalakeSubscriptionTest`, `EmployeeHistoryTest`, `DatahubApiPortTest` | 11 | The API listens on the given port; Every event reaches the datalake; history pairing, night shifts at the edge of the range, open shifts, optional filters, incidents with the schedule and tolerance of their day |
+| registration-service | `SqliteRegistrationDatabaseTest`, `RegistrationEndpointsTest`, `RegistrationApiPortTest` | 24 | Given port and database path; Accounts, tokens, sessions, login/logout, all error cases |
+| management-service | `SqliteManagementDatabaseTest`, `ManagementEndpointsTest`, `EmployeeStatusEvaluatorTest`, `ManagementApiPortTest` | 46 | Given port and database path; Clock-in rules (duplicate, out without in, no schedule, outside the contract), employees, roles, departments, schedule templates (missing or empty data, duplicate names, delete), role and department names ignoring case, status evaluation including `LEFT_EARLY` |
+| **Total** | | **108** | **All passing** (run 2026-12-17) |
 
 ### Manual checks
 

@@ -23,8 +23,8 @@ public class RabbitMqEventBroker implements EventBroker {
 	private static final int DEFAULT_PORT = 5672;
 	private static final String DEFAULT_HOST = "localhost";
 
-	private int port;
-	private String host;
+	private final int port;
+	private final String host;
 	private Connection connection;
 	private Channel publishChannel;
 	private final List<Channel> subscriptionChannels = new ArrayList<>();
@@ -32,6 +32,10 @@ public class RabbitMqEventBroker implements EventBroker {
 	public RabbitMqEventBroker(int port, String host) {
 		this.port = port;
 		this.host = host;
+	}
+
+	public RabbitMqEventBroker(int port) {
+		this(port, DEFAULT_HOST);
 	}
 
 	public RabbitMqEventBroker() {
@@ -96,16 +100,6 @@ public class RabbitMqEventBroker implements EventBroker {
 		} catch (IOException e) {
 			throw new CommunicationException("Subscription of %s to topic %s has failed".formatted(subscriber, topic), e);
 		}
-	}
-
-	public RabbitMqEventBroker port(int port) {
-		this.port = port;
-		return this;
-	}
-
-	public RabbitMqEventBroker host(String host) {
-		this.host = host;
-		return this;
 	}
 
 	private Channel createChannel() throws IOException {

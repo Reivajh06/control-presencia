@@ -16,7 +16,7 @@ import reivajh06.shiftshaper.registration.operators.post.LogoutOperator;
 
 public class RegistrationApi extends JavalinApi {
 
-	private static final int DEFAULT_PORT = 6262;
+	public static final int DEFAULT_PORT = 6262;
 
 	private final RegistrationDatabase registrationDatabase;
 	private final EventBroker eventBroker;

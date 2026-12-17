@@ -9,7 +9,7 @@ import reivajh06.shiftshaper.infrastructure.javalin.JavalinEndpointContext;
 
 public class DatahubApi extends JavalinApi {
 
-	private static final int DEFAULT_PORT = 6464;
+	public static final int DEFAULT_PORT = 6464;
 
 	private final Datalake datalake;
 

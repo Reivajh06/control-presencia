@@ -1,5 +1,6 @@
 package reivajh06.shiftshaper;
 
+import reivajh06.shiftshaper.architecture.domain.services.ArgumentsHandler;
 import reivajh06.shiftshaper.registration.EventHandler;
 import reivajh06.shiftshaper.registration.database.SqliteRegistrationDatabase;
 import reivajh06.shiftshaper.architecture.domain.model.RegistrationToken;
@@ -15,15 +16,28 @@ import java.util.UUID;
 
 public class RegistrationEntrypoint {
 
-	public static void main(String[] args) {
-		RegistrationDatabase database = SqliteRegistrationDatabase.connect();
+	public static void main(String[] args) throws Exception {
+		ArgumentsHandler arguments = new ArgumentsHandler(args);
+		int port = arguments.argsPresentAt(0) ? arguments.argToInt(0) : RegistrationApi.DEFAULT_PORT;
+
+		RegistrationDatabase database = arguments.argsPresentAt(1) ?
+				SqliteRegistrationDatabase.connect(arguments.arg(1))
+				: SqliteRegistrationDatabase.connect();
 		database.init();
 
-		EventBroker eventBroker = new RabbitMqEventBroker();
+		EventBroker eventBroker = arguments.argsPresentAt(2) ?
+				new RabbitMqEventBroker(arguments.argToInt(2))
+				: new RabbitMqEventBroker();
 		eventBroker.connect();
 
-		RegistrationApi api = new RegistrationApi(database, eventBroker);
-		api.start();
+		RegistrationApi api = new RegistrationApi(port, database, eventBroker);
+		try {
+			api.start();
+
+		} catch(RuntimeException e) {
+			eventBroker.close();
+			throw e;
+		}
 
 		if(database.accountsRegistered() == 0) {
 			RegistrationToken token = new RegistrationToken(UUID.randomUUID().toString(), LocalDateTime.now());
