@@ -268,6 +268,13 @@ details.history > summary { cursor: pointer; font-weight: 700; font-size: 1.2rem
 	background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
 .item .grow { flex: 1; min-width: 0; }
+.table-wrap { padding: 0; overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { padding: .8em 1.2em; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.table tr:last-child td { border-bottom: none; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table td .badge { margin: .15em 0; }
 .empty { text-align: center; color: var(--muted); padding: 2.5em 1em; }
 .empty svg.i { width: 3em; height: 3em; opacity: .5; display: block; margin: 0 auto .5em; }
 

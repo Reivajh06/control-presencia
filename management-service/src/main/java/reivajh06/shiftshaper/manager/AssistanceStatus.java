@@ -8,5 +8,6 @@ public enum AssistanceStatus {
 	LATE,
 	ABSENT,
 	CHECKOUT_PENDING,
+	LEFT_EARLY,
 	DONE
 }

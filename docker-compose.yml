@@ -1,5 +1,5 @@
 # Infrastructure only: the Java services run on the host (IDE or mvn), nginx and RabbitMQ run here.
-#   docker compose up -d --wait     then start registration, management and datahub
+#   docker compose up -d --wait     then start registration (6262), management (6363) and datahub (6464)
 #   open http://localhost:8000
 services:
   rabbitmq:

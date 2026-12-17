@@ -14,17 +14,25 @@ const ASSISTANCE = {
 	LATE: { label: "Late", badge: "warn", dot: "away" },
 	ABSENT: { label: "Absent", badge: "danger", dot: "missed" },
 	CHECKOUT_PENDING: { label: "Check-out pending", badge: "warn", dot: "away" },
+	LEFT_EARLY: { label: "Left early", badge: "warn", dot: "away" },
 	UPCOMING: { label: "Upcoming", badge: "", dot: "offline" },
 	DONE: { label: "Done", badge: "", dot: "offline" },
 	OFF: { label: "Off shift", badge: "", dot: "offline" },
 };
-const ALERTING = ["LATE", "ABSENT", "CHECKOUT_PENDING"]; // what the boss gets pinged about
+const ALERTING = ["LATE", "ABSENT", "CHECKOUT_PENDING", "LEFT_EARLY"]; // what the boss gets pinged about
 const PICKABLE = ["available", "away"]; // user-chosen presence, only while checked in; offline/missed come from attendance
 const LOG_TYPES = {
 	MISSED_CHECK_IN: { label: "Missed check-in", badge: "danger", icon: "alert", text: "did not check in" },
 	MISSED_CHECK_OUT: { label: "Missed check-out", badge: "danger", icon: "logout", text: "did not check out" },
 	LATE_CHECK_IN: { label: "Late check-in", badge: "warn", icon: "clock", text: "checked in late" },
 	DAY_OFF_REQUEST: { label: "Day-off request", badge: "", icon: "palm", text: "requested days off" },
+};
+// ShiftIncident from datahub's history, evaluated against the schedule in force that day
+const INCIDENTS = {
+	LATE: { label: "Late", badge: "warn" },
+	EARLY_LEAVE: { label: "Left early", badge: "warn" },
+	OUT_OF_SCHEDULE: { label: "Out of schedule", badge: "" },
+	NO_CHECKOUT: { label: "No check-out", badge: "danger" },
 };
 const TEMPLATE_KINDS = {
 	CONTINUOUS: { label: "Continuous", icon: "clock", hint: "One block per day, e.g. office 08:00–15:00" },
@@ -37,12 +45,12 @@ const loadTemplates = async () => templates ??= await api("GET", "/api/templates
 const slotsText = slots => slots.map(s => `${s.start}–${s.end}`).join(" + ");
 const LOCALE = "en-GB"; // English text, 24h clock, Monday-first dates
 const TITLES = {
-	today: "Today", calendar: "Calendar", "days-off": "My days off",
+	today: "Today", calendar: "Calendar", "days-off": "My days off", history: "History",
 	team: "Team", inbox: "Inbox", tokens: "Invite tokens", settings: "Settings",
 };
 const ADMIN_VIEWS = ["team", "inbox", "tokens", "settings"];
 
-let me, settings, attendance = "offline", teamDept = "all", logFilter = "all", inboxTab = "requests";
+let me, settings, attendance = "offline", teamDept = "all", logFilter = "all", inboxTab = "requests", historyEmp, historyRange;
 const removing = new Set(); // employee ids deleted here whose account registration hasn't removed yet
 const viewEl = document.getElementById("view");
 const isAdmin = () => me.role === "ADMIN";
@@ -72,6 +80,8 @@ const sessionTokens = []; // registration has no list endpoint: only tokens gene
 const tokenItem = t => `<div class="item">${icon("key")}<div class="grow"><code>${esc(t.value)}</code><br><small class="muted">Valid for 30 minutes</small></div></div>`;
 const nameOf = x => x?.name ?? x ?? null; // management sends Role/Department as {name}
 const blankContract = () => { const d = new Date(); const end = new Date(d); end.setFullYear(d.getFullYear() + 1); return { start: isoDate(d), end: isoDate(end), freeDaysAllowance: 22 }; };
+const weekOf = d => { const mon = new Date(d); mon.setDate(d.getDate() - (d.getDay() + 6) % 7); const sun = new Date(mon); sun.setDate(mon.getDate() + 6); return { from: isoDate(mon), to: isoDate(sun) }; };
+const fmtDuration = iso => { const m = isoMinutes(iso ?? "PT0M"); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
 const fmtDates = dates => dates.map(d => new Date(d + "T00:00").toLocaleDateString(LOCALE, { day: "numeric", month: "short" })).join(", ");
 
 async function act(promise, okMsg) {
@@ -393,6 +403,69 @@ const VIEWS = {
 				<a class="btn primary" href="#/calendar">${icon("plus")} New request</a></div>
 		</div>
 		<div class="list">${list.length ? list.map(requestItem).join("") : empty("palm", "You haven't requested any days off yet.")}</div>`;
+	},
+
+	async history() {
+		const employees = isAdmin() ? await api("GET", "/api/management/employees").then(r => r.employees).catch(() => []) : [];
+		if (!isAdmin()) historyEmp = me.id;
+		else if (!employees.some(e => e.id === historyEmp)) historyEmp = employees.some(e => e.id === me.id) ? me.id : employees[0]?.id;
+		historyRange ??= weekOf(new Date());
+		const { from, to } = historyRange;
+		const shift = days => { const d = new Date(from + "T00:00"); d.setDate(d.getDate() + days); historyRange = weekOf(d); route(); };
+
+		let history = null, error = null;
+		if (historyEmp) history = await api("GET", `/api/datahub/history/${historyEmp}?from=${from}&to=${to}`).catch(e => (error = e.message, null));
+		const byDay = Map.groupBy(history?.records ?? [], r => r.timestamp.slice(0, 10));
+		const hours = new Map((history?.daysWorked ?? []).map(d => [d.day, d.hoursWorked]));
+		const incidents = new Map((history?.daysWorked ?? []).map(d => [d.day, d.incidents ?? []]));
+		const totalMinutes = [...hours.values()].reduce((n, h) => n + isoMinutes(h), 0);
+		const dates = [];
+		for (let d = new Date(from + "T00:00"); d <= new Date(to + "T00:00"); d.setDate(d.getDate() + 1)) dates.push(isoDate(d));
+		const time = ts => ts.slice(11, 16);
+		const recordChips = recs => recs.map(r => `<span class="badge ${r.type === "IN" ? "ok" : ""}" title="${esc(r.origin)}">${icon(r.type === "IN" ? "login" : "logout")}${r.type} ${time(r.timestamp)}</span>`).join(" ");
+
+		viewEl.innerHTML = `
+		<div class="row between" style="margin-bottom:1.5rem">
+			<div class="row">
+				${isAdmin() ? `${icon("user")}<select id="h-emp" style="width:auto" aria-label="Employee">${employees.map(e => `<option value="${e.id}" ${e.id === historyEmp ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select>` : ""}
+			</div>
+			<div class="row">
+				<button class="btn icon ghost" id="h-prev" aria-label="Previous week">${icon("left")}</button>
+				<button class="btn" id="h-week">This week</button>
+				<button class="btn icon ghost" id="h-next" aria-label="Next week">${icon("right")}</button>
+				<input type="date" id="h-from" value="${from}" style="width:auto" aria-label="From">
+				<span class="muted">–</span>
+				<input type="date" id="h-to" value="${to}" style="width:auto" aria-label="To">
+			</div>
+		</div>
+		${!historyEmp ? empty("users", "No employees set up yet.") : error ? `<div class="alert danger">${icon("alert")}${esc(error)}</div>` : `
+		<div class="grid cols-3" style="margin-bottom:var(--gap)">
+			<div class="card"><small class="muted">Hours worked</small><div class="stat">${fmtDuration(`PT${Math.floor(totalMinutes / 60)}H${totalMinutes % 60}M`)}</div></div>
+			<div class="card"><small class="muted">Days worked</small><div class="stat">${history.daysWorked.length}</div></div>
+			<div class="card"><small class="muted">Days with incidents</small><div class="stat">${[...incidents.values()].filter(i => i.length).length}</div></div>
+		</div>
+		<div class="card table-wrap"><table class="table">
+			<thead><tr><th>Day</th><th>Records</th><th>Incidents</th><th class="num">Worked</th></tr></thead>
+			<tbody>${dates.map(date => {
+				const recs = byDay.get(date) ?? [];
+				return `<tr class="${recs.length ? "" : "muted"}">
+					<td>${new Date(date + "T00:00").toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" })}</td>
+					<td>${recs.length ? recordChips(recs) : "No records"}</td>
+					<td>${(incidents.get(date) ?? []).map(i => `<span class="badge ${INCIDENTS[i]?.badge ?? ""}">${INCIDENTS[i]?.label ?? esc(i)}</span>`).join(" ")}</td>
+					<td class="num">${hours.has(date) ? fmtDuration(hours.get(date)) : "—"}</td></tr>`;
+			}).join("")}</tbody>
+		</table></div>`}`;
+
+		viewEl.querySelector("#h-emp")?.addEventListener("change", e => { historyEmp = e.target.value; route(); });
+		viewEl.querySelector("#h-prev").onclick = () => shift(-7);
+		viewEl.querySelector("#h-next").onclick = () => shift(7);
+		viewEl.querySelector("#h-week").onclick = () => { historyRange = weekOf(new Date()); route(); };
+		viewEl.querySelectorAll("#h-from, #h-to").forEach(input => input.onchange = () => {
+			const [a, b] = [viewEl.querySelector("#h-from").value, viewEl.querySelector("#h-to").value];
+			if (!a || !b) return;
+			historyRange = a <= b ? { from: a, to: b } : { from: b, to: a };
+			route();
+		});
 	},
 
 	async team() {

@@ -11,7 +11,7 @@
     <dependencies>
         <dependency>
             <groupId>reivajh06</groupId>
-            <artifactId>shifts-service</artifactId>
+            <artifactId>shifts-library</artifactId>
             <version>1.0-SNAPSHOT</version>
         </dependency>
         <dependency>

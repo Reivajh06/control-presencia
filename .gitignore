@@ -19,6 +19,7 @@ temp/
 !**/src/main/**/build/
 !**/src/test/**/build/
 TODO.md
+README.md
 
 ### Local Databases & Logs ###
 *.db

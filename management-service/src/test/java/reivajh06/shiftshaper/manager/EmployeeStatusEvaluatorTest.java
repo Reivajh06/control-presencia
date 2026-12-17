@@ -31,7 +31,8 @@ class EmployeeStatusEvaluatorTest {
 		assertEquals(ABSENT, status(DAY, "2026-12-15T09:30", null));
 		assertEquals(PRESENT, status(DAY, "2026-12-15T09:30", in("2026-12-15T08:58")));
 		assertEquals(LATE, status(DAY, "2026-12-15T09:30", in("2026-12-15T09:20")));
-		assertEquals(DONE, status(DAY, "2026-12-15T12:00", out("2026-12-15T11:00")));
+		assertEquals(LEFT_EARLY, status(DAY, "2026-12-15T12:00", out("2026-12-15T11:00")));
+		assertEquals(LEFT_EARLY, status(DAY, "2026-12-15T17:30", out("2026-12-15T16:00")));
 		assertEquals(PRESENT, status(DAY, "2026-12-15T17:05", in("2026-12-15T08:58"))); // checkout gap
 		assertEquals(CHECKOUT_PENDING, status(DAY, "2026-12-15T17:30", in("2026-12-15T08:58")));
 		assertEquals(DONE, status(DAY, "2026-12-15T17:30", out("2026-12-15T17:02")));

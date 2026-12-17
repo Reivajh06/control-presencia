@@ -8,7 +8,7 @@
 //   POST   /api/me/days-off                {dates:["2026-12-24", ...]}
 //   GET    /api/registration/accounts -> {accounts:[{id, username, accountRole}]}  (admin; served by registration-service)
 //   GET    /api/management/employees              -> {employees: Employee[]}  (admin; employee id = account id)
-//   GET    /api/management/employees/status       -> {employeesStatus: {[employeeId]: "OFF"|"UPCOMING"|"PRESENT"|"LATE"|"ABSENT"|"CHECKOUT_PENDING"|"DONE"}}
+//   GET    /api/management/employees/status       -> {employeesStatus: {[employeeId]: "OFF"|"UPCOMING"|"PRESENT"|"LATE"|"ABSENT"|"CHECKOUT_PENDING"|"LEFT_EARLY"|"DONE"}}
 //   POST   /api/management/employee/{accountId}   {name, role:{name}, department:{name}|null, contract, schedule}   (admin; assigns the employee to the account)
 //   DELETE /api/management/employee/{accountId}   (admin; publishes EMPLOYEE_REMOVAL, registration then removes the account)
 //   DELETE /api/registration/account/{id}    (admin; only for accounts with no employee assigned; served by registration-service)
@@ -25,6 +25,9 @@
 //   POST   /api/templates | PUT /api/templates/{id}   ShiftTemplate without id   (admin)
 //   DELETE /api/templates/{id}             (admin; days already using it keep their shifts)
 //            ShiftTemplate {id, name, kind:"CONTINUOUS"|"SPLIT"|"ROTATING"|"ON_CALL", slots:[{start:"08:00", end:"13:00"}]}
+//   GET    /api/datahub/history/{employeeId}?from=yyyy-mm-dd&to=yyyy-mm-dd   (optional inclusive filters, omitted = whole history; served by datahub from the datalake)
+//            -> {employeeId, from, to, records:[{type:"IN"|"OUT", timestamp:"2026-12-14T09:02:11", origin}],
+//                daysWorked:[{day:"2026-12-14", hoursWorked:"PT7H57M", incidents:["LATE"|"EARLY_LEAVE"|"OUT_OF_SCHEDULE"|"NO_CHECKOUT"]}]}   (a shift counts on the day of its IN; Duration as ISO-8601)
 //   POST   /api/logout
 //
 // Auth: "Authorization: Bearer <session>" header; session arrives from registration-service in the URL fragment.
@@ -133,6 +136,8 @@ async function mockApi(method, path, body) {
 	await new Promise(r => setTimeout(r, 120));
 	const meId = DEMO === "admin" ? "a1" : "e1";
 	const me = db.employees.find(e => e.id === meId);
+	const query = new URL(path, location.href).searchParams;
+	path = path.split("?")[0];
 	const route = `${method} ${path.replace(/\/[a-z]\d+(?=\/|$)/, "/:id")}`;
 	const id = path.match(/\/([a-z]\d+)(?=\/|$)/)?.[1];
 	const clone = x => structuredClone(x);
@@ -175,7 +180,39 @@ async function mockApi(method, path, body) {
 		case "DELETE /api/templates/:id": db.templates = db.templates.filter(t => t.id !== id); return null;
 		case "GET /api/management/tolerance": return { toleranceMinutes: db.settings.warningWindowMinutes };
 		case "POST /api/management/tolerance": db.settings.warningWindowMinutes = body.toleranceMinutes; return null;
+		case "GET /api/datahub/history/:id": return mockHistory(id, query.get("from"), query.get("to"));
 		case "POST /api/logout": return null;
 	}
 	throw new Error(`Mock: no route for ${method} ${path}`);
+}
+
+// Fake clock-ins for every scheduled day in [from, to] up to today: on time most days, late or early now and then.
+function mockHistory(employeeId, from, to) {
+	const e = db.employees.find(x => x.id === employeeId);
+	const sched = e.schedule;
+	const records = [], days = [];
+	const pad = n => String(n).padStart(2, "0");
+	const dur = mins => `PT${Math.floor(mins / 60)}H${mins % 60}M`;
+	for (let d = new Date(from + "T00:00"); d <= new Date(to + "T00:00") && d <= new Date(); d.setDate(d.getDate() + 1)) {
+		const date = d.toLocaleDateString("sv");
+		const day = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"][d.getDay()];
+		const shifts = sched.workDays.find(w => w.day === day)?.shifts ?? [];
+		if (!shifts.length) continue;
+		const seed = d.getDate() + employeeId.charCodeAt(1);
+		let worked = 0;
+		const incidents = new Set();
+		for (const s of shifts) {
+			const inAt = minutes(s.start) + (seed % 5 === 0 ? 17 : seed % 3) - 2;   // every fifth day ~17 min late
+			const outAt = minutes(s.end) - (seed % 7 === 0 ? 45 : 0) + (seed % 4); // every seventh day leaves 45 min early
+			if (seed % 5 === 0) incidents.add("LATE");
+			const ts = m => `${date}T${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}:${pad(seed * 7 % 60)}`;
+			records.push({ type: "IN", timestamp: ts(inAt), origin: "WEB" });
+			if (date === new Date().toLocaleDateString("sv") && outAt > new Date().getHours() * 60 + new Date().getMinutes()) { incidents.add("NO_CHECKOUT"); continue; } // still in
+			if (seed % 7 === 0) incidents.add("EARLY_LEAVE");
+			records.push({ type: "OUT", timestamp: ts(outAt), origin: "WEB" });
+			worked += (outAt - inAt + 1440) % 1440;
+		}
+		days.push({ day: date, hoursWorked: dur(worked), incidents: [...incidents] });
+	}
+	return { employeeId, from, to, records, daysWorked: days };
 }
