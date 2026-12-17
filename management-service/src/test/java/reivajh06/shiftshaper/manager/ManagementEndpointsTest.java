@@ -15,6 +15,9 @@ import reivajh06.shiftshaper.manager.operators.get.*;
 import reivajh06.shiftshaper.manager.operators.post.*;
 
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,6 +32,8 @@ class ManagementEndpointsTest {
 	private SqliteManagementDatabase db;
 	private final RecordingBroker broker = new RecordingBroker();
 	private final AssistanceTolerance tolerance = new AssistanceTolerance();
+	// Fixed "now" inside the test contract (2026-01-01 to 2027-01-01), so tests don't depend on the real date
+	private Clock now = at("2026-06-15T10:00:00Z");
 
 	@BeforeEach
 	void setUp() {
@@ -82,7 +87,19 @@ class ManagementEndpointsTest {
 	@Test
 	void clock_in_with_malformed_id_or_body_is_a_400() {
 		assertEquals(BAD_REQUEST, clock("not-a-uuid", "IN").status);
-		assertEquals(BAD_REQUEST, call(new RegisterClockInOperator(db, broker), new FakeContext().path("employee_id", assign(OFFICE_WEEK))).status);
+		assertEquals(BAD_REQUEST, call(new RegisterClockInOperator(db, broker, now), new FakeContext().path("employee_id", assign(OFFICE_WEEK))).status);
+	}
+
+	@Test
+	void clock_in_outside_the_contract_period_is_rejected() {
+		String id = assign(OFFICE_WEEK);
+		now = at("2025-12-31T23:59:00Z");
+		assertEquals(BAD_REQUEST, clock(id, "IN").status, "before contract start");
+		now = at("2027-01-01T00:01:00Z");
+		assertEquals(BAD_REQUEST, clock(id, "IN").status, "after contract end");
+		assertTrue(db.clockInsOf(UUID.fromString(id)).isEmpty());
+		now = at("2026-01-01T00:00:00Z");
+		assertNull(clock(id, "IN").status, "exactly on contract start is allowed");
 	}
 
 	// ---------- employees ----------
@@ -204,8 +221,8 @@ class ManagementEndpointsTest {
 	@Test
 	void clock_in_with_unknown_type_or_no_origin_is_a_400() {
 		String id = assign(OFFICE_WEEK);
-		assertEquals(BAD_REQUEST, call(new RegisterClockInOperator(db, broker), new FakeContext().path("employee_id", id).body("{\"type\":\"SIDEWAYS\",\"origin\":\"WEB\"}")).status, "unknown type");
-		assertEquals(BAD_REQUEST, call(new RegisterClockInOperator(db, broker), new FakeContext().path("employee_id", id).body("{\"type\":\"IN\"}")).status, "no origin");
+		assertEquals(BAD_REQUEST, call(new RegisterClockInOperator(db, broker, now), new FakeContext().path("employee_id", id).body("{\"type\":\"SIDEWAYS\",\"origin\":\"WEB\"}")).status, "unknown type");
+		assertEquals(BAD_REQUEST, call(new RegisterClockInOperator(db, broker, now), new FakeContext().path("employee_id", id).body("{\"type\":\"IN\"}")).status, "no origin");
 		assertTrue(db.clockInsOf(UUID.fromString(id)).isEmpty());
 	}
 
@@ -269,7 +286,11 @@ class ManagementEndpointsTest {
 	}
 
 	private FakeContext clock(String id, String type) {
-		return call(new RegisterClockInOperator(db, broker), new FakeContext().path("employee_id", id).body("{\"type\":\"%s\",\"origin\":\"WEB\"}".formatted(type)));
+		return call(new RegisterClockInOperator(db, broker, now), new FakeContext().path("employee_id", id).body("{\"type\":\"%s\",\"origin\":\"WEB\"}".formatted(type)));
+	}
+
+	private static Clock at(String instant) {
+		return Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
 	}
 
 	private FakeContext assistance(String id) {

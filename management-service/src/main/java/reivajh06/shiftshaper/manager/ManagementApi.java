@@ -13,6 +13,8 @@ import reivajh06.shiftshaper.manager.operators.delete.DeleteRoleOperator;
 import reivajh06.shiftshaper.manager.operators.get.*;
 import reivajh06.shiftshaper.manager.operators.post.*;
 
+import java.time.Clock;
+
 public class ManagementApi extends JavalinApi {
 
 	public static final int DEFAULT_PORT = 6363;
@@ -20,12 +22,14 @@ public class ManagementApi extends JavalinApi {
 	private final AssistanceTolerance tolerance;
 	private final ManagementDatabase managementDatabase;
 	private final EventBroker eventBroker;
+	private final Clock clock;
 
 	public ManagementApi(ManagementDatabase managementDatabase, EventBroker eventBroker, AssistanceTolerance tolerance) {
 		super();
 		this.managementDatabase = managementDatabase;
 		this.eventBroker = eventBroker;
 		this.tolerance = tolerance;
+		clock = Clock.systemDefaultZone();
 	}
 
 	public ManagementApi(int port, ManagementDatabase managementDatabase, EventBroker eventBroker, AssistanceTolerance tolerance) {
@@ -33,6 +37,7 @@ public class ManagementApi extends JavalinApi {
 		this.managementDatabase = managementDatabase;
 		this.eventBroker = eventBroker;
 		this.tolerance = tolerance;
+		clock = Clock.systemDefaultZone();
 	}
 
 	@Override
@@ -62,7 +67,7 @@ public class ManagementApi extends JavalinApi {
 	private void configurePostEndpoints(JavalinConfig config) {
 		config.routes.post("/api/management/role/{role_name}", c -> EndpointHandler.of(new CreateRoleOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 		config.routes.post("/api/management/department/{department_name}", c -> EndpointHandler.of(new CreateDepartmentOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
-		config.routes.post("/api/management/employee/clock_in/{employee_id}", c -> EndpointHandler.of(new RegisterClockInOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
+		config.routes.post("/api/management/employee/clock_in/{employee_id}", c -> EndpointHandler.of(new RegisterClockInOperator(managementDatabase, eventBroker, clock)).handle(JavalinEndpointContext.of(c)));
 		config.routes.post("/api/management/employee/{account_id}", c -> EndpointHandler.of(new AssignEmployeeOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 		config.routes.post("/api/management/tolerance", c -> EndpointHandler.of(new ModifyAssistanceToleranceOperator(eventBroker, tolerance)).handle(JavalinEndpointContext.of(c)));
 	}

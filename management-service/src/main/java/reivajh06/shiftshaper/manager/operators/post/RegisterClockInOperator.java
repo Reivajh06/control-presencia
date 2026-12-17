@@ -2,18 +2,20 @@ package reivajh06.shiftshaper.manager.operators.post;
 
 import reivajh06.shiftshaper.architecture.domain.model.ClockIn;
 import reivajh06.shiftshaper.architecture.domain.model.ClockInType;
+import reivajh06.shiftshaper.architecture.domain.model.Contract;
 import reivajh06.shiftshaper.architecture.domain.model.Employee;
 import reivajh06.shiftshaper.architecture.events.Event;
 import reivajh06.shiftshaper.architecture.events.EventType;
 import reivajh06.shiftshaper.architecture.ports.EventBroker;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 import reivajh06.shiftshaper.infrastructure.JsonHandler;
-import reivajh06.shiftshaper.infrastructure.http.EndpointContext;
 import reivajh06.shiftshaper.infrastructure.exceptions.EndpointException;
+import reivajh06.shiftshaper.infrastructure.http.EndpointContext;
 import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
 import reivajh06.shiftshaper.infrastructure.http.HttpStatus;
 import reivajh06.shiftshaper.manager.schemas.ClockInRequest;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,10 +24,12 @@ public class RegisterClockInOperator implements EndpointOperator<ClockInRequest,
 
 	private final ManagementDatabase database;
 	private final EventBroker eventBroker;
+	private final Clock clock;
 
-	public RegisterClockInOperator(ManagementDatabase database, EventBroker eventBroker) {
+	public RegisterClockInOperator(ManagementDatabase database, EventBroker eventBroker, Clock clock) {
 		this.database = database;
 		this.eventBroker = eventBroker;
+		this.clock = clock;
 	}
 
 	@Override
@@ -54,17 +58,27 @@ public class RegisterClockInOperator implements EndpointOperator<ClockInRequest,
 			throw new EndpointException(HttpStatus.BAD_REQUEST, "Cannot clock out if you have not clock in first!");
 		}
 
+		LocalDateTime currentLocalDateTime = LocalDateTime.now(clock);
+
+		if(invalidClockIn(employee.get().contract(), currentLocalDateTime)) {
+			throw new EndpointException(HttpStatus.BAD_REQUEST, "Cannot clock in outside contract boundaries");
+		}
+
 		ClockIn clockIn = new ClockIn(
 				UUID.randomUUID(),
 				employeeId,
 				input.type(),
-				LocalDateTime.now().toString(),
+				currentLocalDateTime.toString(),
 				input.origin()
 		);
 
 		database.registerClockIn(clockIn);
 		eventBroker.publish(Event.of(EventType.CLOCK_IN, clockIn));
 		return null;
+	}
+
+	private boolean invalidClockIn(Contract contract, LocalDateTime currentLocalDateTime) {
+		return contract.start().isAfter(currentLocalDateTime) || contract.end().isBefore(currentLocalDateTime);
 	}
 
 	private void validateClockInDetails(ClockInRequest input) {
