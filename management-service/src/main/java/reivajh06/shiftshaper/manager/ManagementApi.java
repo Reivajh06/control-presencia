@@ -5,6 +5,7 @@ import io.javalin.http.staticfiles.Location;
 import reivajh06.shiftshaper.architecture.ports.EventBroker;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
 import reivajh06.shiftshaper.infrastructure.http.EndpointHandler;
+import reivajh06.shiftshaper.infrastructure.http.EndpointOperator;
 import reivajh06.shiftshaper.infrastructure.javalin.JavalinApi;
 import reivajh06.shiftshaper.infrastructure.javalin.JavalinEndpointContext;
 import reivajh06.shiftshaper.manager.operators.delete.DeleteDepartmentOperator;
@@ -69,7 +70,8 @@ public class ManagementApi extends JavalinApi {
 		config.routes.post("/api/management/department/{department_name}", c -> EndpointHandler.of(new CreateDepartmentOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 		config.routes.post("/api/management/employee/clock_in/{employee_id}", c -> EndpointHandler.of(new RegisterClockInOperator(managementDatabase, eventBroker, clock)).handle(JavalinEndpointContext.of(c)));
 		config.routes.post("/api/management/employee/{account_id}", c -> EndpointHandler.of(new AssignEmployeeOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
-		config.routes.post("/api/management/tolerance", c -> EndpointHandler.of(new ModifyAssistanceToleranceOperator(eventBroker, tolerance)).handle(JavalinEndpointContext.of(c)));
+		config.routes.post("/api/management/tolerance", c -> EndpointHandler.of(new ModifyAssistanceToleranceOperator(tolerance, eventBroker)).handle(JavalinEndpointContext.of(c)));
+		config.routes.post("/api/management/template", c -> EndpointHandler.of(new RegisterTemplateOperator(managementDatabase, eventBroker)).handle(JavalinEndpointContext.of(c)));
 	}
 
 	@Override

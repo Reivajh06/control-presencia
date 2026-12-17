@@ -34,15 +34,22 @@ const INCIDENTS = {
 	OUT_OF_SCHEDULE: { label: "Out of schedule", badge: "" },
 	NO_CHECKOUT: { label: "No check-out", badge: "danger" },
 };
-const TEMPLATE_KINDS = {
-	CONTINUOUS: { label: "Continuous", icon: "clock", hint: "One block per day, e.g. office 08:00–15:00" },
-	SPLIT: { label: "Split", icon: "copy", hint: "Morning + afternoon, e.g. 08:00–13:00 and 15:00–18:00" },
-	ROTATING: { label: "Rotating shift", icon: "calendar", hint: "Morning/afternoon/night turns, can cross midnight" },
-	ON_CALL: { label: "On-call", icon: "bell", hint: "Guard duty, long or overnight coverage" },
-};
+// a template is a named weekly schedule; applying it copies the schedule into the employee form
 let templates = null;
-const loadTemplates = async () => templates ??= await api("GET", "/api/templates").catch(() => []);
-const slotsText = slots => slots.map(s => `${s.start}–${s.end}`).join(" + ");
+const loadTemplates = async () => templates ??= await api("GET", "/api/management/templates")
+	.then(r => r.templates.map(t => ({ name: t.name, schedule: fromApiSchedule(t.schedule) }))).catch(() => []);
+// "Mon–Fri 08:00–13:00 + 15:00–18:00 · Sat 10:00–14:00": days with the same shifts are grouped
+const schedSummary = schedule => {
+	const groups = new Map();
+	DAYS.forEach((d, i) => {
+		const shifts = schedule.workDays.find(w => w.day === d)?.shifts ?? [];
+		if (!shifts.length) return;
+		const key = shifts.map(s => `${s.start}–${s.end}`).join(" + ");
+		groups.set(key, [...(groups.get(key) ?? []), i]);
+	});
+	const days = idx => idx.length > 2 && idx.at(-1) - idx[0] === idx.length - 1 ? `${DAY_SHORT[idx[0]]}–${DAY_SHORT[idx.at(-1)]}` : idx.map(i => DAY_SHORT[i]).join(", ");
+	return [...groups].map(([key, idx]) => `${days(idx)} ${key}`).join(" · ") || "No shifts";
+};
 const LOCALE = "en-GB"; // English text, 24h clock, Monday-first dates
 const TITLES = {
 	today: "Today", calendar: "Calendar", "days-off": "My days off", history: "History",
@@ -621,7 +628,7 @@ const VIEWS = {
 			</div>
 			<div style="margin-top:var(--gap)"><button class="btn primary" id="save">${icon("check")} Save settings</button></div>
 			<div class="card" style="margin-top:2rem">
-				<div class="row between"><div><h3>${icon("copy")} Shift templates</h3><p class="muted" style="margin:0">Reusable shift patterns to apply in an employee's weekly schedule.</p></div>
+				<div class="row between"><div><h3>${icon("copy")} Shift templates</h3><p class="muted" style="margin:0">Named weekly schedules (cook, receptionist…) to apply when setting up an employee.</p></div>
 					<button class="btn" id="t-new">${icon("plus")} New template</button></div>
 				<div class="list" style="margin-top:1em">${templates.length ? templates.map(templateItem).join("") : empty("copy", "No templates yet.")}</div>
 			</div>`;
@@ -638,12 +645,11 @@ const VIEWS = {
 			viewEl.querySelector("#save").onclick = async () => {
 				if (await act(api("POST", "/api/management/tolerance", { toleranceMinutes: draft.warningWindowMinutes }), "Settings saved")) Object.assign(settings, structuredClone(draft));
 			};
-			viewEl.querySelector("#t-new").onclick = () => openTemplate(null, draw);
-			viewEl.querySelectorAll("[data-t-edit]").forEach(b => b.onclick = () => openTemplate(templates.find(t => t.id === b.dataset.tEdit), draw));
+			viewEl.querySelector("#t-new").onclick = () => openTemplate(draw);
 			viewEl.querySelectorAll("[data-t-del]").forEach(b => b.onclick = async () => {
-				const t = templates.find(x => x.id === b.dataset.tDel);
-				if (!confirm(`Delete the template "${t.name}"? Schedules already using it keep their shifts.`)) return;
-				if (await act(api("DELETE", `/api/templates/${t.id}`), "Template deleted")) { templates = templates.filter(x => x !== t); draw(); }
+				const t = templates.find(x => x.name === b.dataset.tDel);
+				if (!confirm(`Delete the template "${t.name}"? Employees who got this schedule keep it.`)) return;
+				if (await act(api("DELETE", `/api/management/template/${encodeURIComponent(t.name)}`), "Template deleted")) { templates = templates.filter(x => x !== t); draw(); }
 			});
 		};
 		draw();
@@ -660,61 +666,58 @@ function requestItem(r) {
 const dlg = document.getElementById("dlg");
 
 function templateItem(t) {
-	const k = TEMPLATE_KINDS[t.kind];
-	return `<div class="item">${icon(k.icon)}<div class="grow"><b>${esc(t.name)}</b> <span class="badge">${k.label}</span><br><span class="muted">${slotsText(t.slots)}</span></div>
-		<button class="btn icon ghost" data-t-edit="${t.id}" aria-label="Edit ${esc(t.name)}">${icon("edit")}</button>
-		<button class="btn icon ghost" data-t-del="${t.id}" aria-label="Delete ${esc(t.name)}">${icon("trash")}</button></div>`;
+	return `<div class="item">${icon("copy")}<div class="grow"><b>${esc(t.name)}</b> <span class="badge">${weeklyHours(t.schedule)}h / week</span><br><span class="muted">${esc(schedSummary(t.schedule))}</span></div>
+		<button class="btn icon ghost" data-t-del="${esc(t.name)}" aria-label="Delete ${esc(t.name)}">${icon("trash")}</button></div>`;
 }
 
-function openTemplate(t, onSaved) {
-	const draft = t ? structuredClone(t) : { name: "", kind: "CONTINUOUS", slots: [{ start: "09:00", end: "17:00" }] };
-	document.getElementById("dlg-title").textContent = t ? "Edit template" : "New template";
+// no update endpoint: to change a template, delete it and create it again
+function openTemplate(onSaved) {
+	document.getElementById("dlg-title").textContent = "New template";
 	const body = document.getElementById("dlg-body");
-	const read = () => {
-		draft.name = body.querySelector("#t-name").value.trim();
-		draft.kind = body.querySelector("#t-kind").value;
-		draft.slots = [...body.querySelectorAll(".sched-row")].map(r => { const [a, b] = r.querySelectorAll("input"); return { start: a.value, end: b.value }; });
-	};
-	const draw = () => {
-		body.innerHTML = `
-			<div class="grid" style="grid-template-columns:2fr 1fr">
-				<div class="field"><label for="t-name">Name</label><input id="t-name" value="${esc(draft.name)}" placeholder="e.g. Restaurant split" required></div>
-				<div class="field"><label for="t-kind">Type</label><select id="t-kind">${Object.entries(TEMPLATE_KINDS).map(([k, v]) =>
-					`<option value="${k}" ${k === draft.kind ? "selected" : ""}>${v.label}</option>`).join("")}</select></div>
-			</div>
-			<p class="muted">${TEMPLATE_KINDS[draft.kind].hint}. An end earlier than the start means the slot ends the next day.</p>
-			<h3>${icon("clock")} Time slots</h3>
-			${draft.slots.map((s, i) => `<div class="sched-row"><b>Slot ${i + 1}</b><input type="time" value="${s.start}" aria-label="Slot ${i + 1} start"><input type="time" value="${s.end}" aria-label="Slot ${i + 1} end">
-				<button class="btn icon ghost" data-slot-del="${i}" aria-label="Remove slot ${i + 1}" ${draft.slots.length === 1 ? "disabled" : ""}>${icon("trash")}</button></div>`).join("")}
-			<button class="btn ghost" id="slot-add">${icon("plus")} Add slot</button>`;
-		body.querySelector("#t-kind").onchange = () => { read(); draw(); };
-		body.querySelector("#slot-add").onclick = () => { read(); draft.slots.push({ start: "15:00", end: "18:00" }); draw(); };
-		body.querySelectorAll("[data-slot-del]").forEach(b => b.onclick = () => { read(); draft.slots.splice(+b.dataset.slotDel, 1); draw(); });
-	};
-	draw();
+	body.innerHTML = `
+		<div class="field"><label for="t-name">Name</label><input id="t-name" placeholder="e.g. Cook" required autocomplete="off"></div>
+		<h3>${icon("calendar")} Weekly schedule <span class="badge" id="t-hours"></span></h3>
+		<p class="muted">An end earlier than the start means the shift ends the next day.</p>
+		<div id="t-sched">${schedEditor([])}</div>`;
+	const sched = body.querySelector("#t-sched");
+	const hours = () => body.querySelector("#t-hours").textContent = `${weeklyHours(readSched(sched))}h / week`;
+	wireSchedEditor(sched, hours);
+	hours();
 	const foot = document.getElementById("dlg-foot");
 	foot.innerHTML = `<button class="btn" onclick="dlg.close()">Cancel</button><button class="btn primary" id="t-save">${icon("check")} Save template</button>`;
 	foot.querySelector("#t-save").onclick = async () => {
-		read();
-		if (!draft.name) return toast("Give the template a name", "danger");
-		if (draft.slots.some(s => !s.start || !s.end || s.start === s.end)) return toast("Every slot needs a start and a different end time", "danger");
-		const { id, ...payload } = draft;
-		const ok = await act(t ? api("PUT", `/api/templates/${t.id}`, payload) : api("POST", "/api/templates", payload).then(created => draft.id = created.id), "Template saved");
-		if (!ok) return;
-		if (t) Object.assign(t, draft); else templates.push(draft);
+		const name = body.querySelector("#t-name").value.trim(), schedule = readSched(sched);
+		if (!name) return toast("Give the template a name", "danger");
+		if (!schedule.workDays.length) return toast("Add at least one shift", "danger");
+		if (schedule.workDays.some(w => w.shifts.some(s => !s.start || !s.end || s.start === s.end))) return toast("Every shift needs a start and a different end time", "danger");
+		if (!await act(api("POST", "/api/management/template", { name, schedule: toApiSchedule(schedule) }), `Template "${name}" saved`)) return;
+		templates.push({ name, schedule });
 		dlg.close();
 		onSaved?.();
 	};
 	dlg.showModal();
 }
 
+// add/remove shift buttons and live hours, shared by the employee and template dialogs
+function wireSchedEditor(sched, onChange) {
+	sched.onclick = ev => {
+		const add = ev.target.closest("[data-addshift]"), del = ev.target.closest("[data-del]");
+		if (!add && !del) return;
+		const current = readSched(sched);
+		const day = (add ?? del).closest("[data-day]").dataset.day;
+		let wd = current.workDays.find(w => w.day === day);
+		if (add) { if (!wd) current.workDays.push(wd = { day, shifts: [] }); wd.shifts.push({ start: "09:00", end: "17:00" }); }
+		else { const rows = [...del.closest("[data-day]").querySelectorAll(".sched-row")].filter(r => r.querySelector("input")); wd.shifts.splice(rows.indexOf(del.closest(".sched-row")), 1); }
+		sched.innerHTML = schedEditor(current.workDays); onChange();
+	};
+	sched.oninput = onChange;
+}
+
 function schedEditor(workDays) {
 	return DAYS.map((d, i) => {
 		const wd = workDays.find(w => w.day === d);
 		const shifts = wd?.shifts ?? [];
-		const t = wd?.templateId && templates?.find(x => x.id === wd.templateId);
-		return `<div data-day="${d}" data-template="${t ? t.id : ""}" style="margin-bottom:.8em">
-			${t ? `<div class="sched-row"><span></span><span class="badge" style="grid-column:span 2;justify-self:start">${icon(TEMPLATE_KINDS[t.kind].icon)} ${esc(t.name)}</span></div>` : ""}
+		return `<div data-day="${d}" style="margin-bottom:.8em">
 			${shifts.map(s => `<div class="sched-row"><b>${DAY_SHORT[i]}</b><input type="time" value="${s.start}"><input type="time" value="${s.end}">
 				<button class="btn icon ghost" data-del aria-label="Remove shift">${icon("trash")}</button></div>`).join("")}
 			<div class="sched-row"><b class="${shifts.length ? "muted" : ""}">${shifts.length ? "" : DAY_SHORT[i]}</b>
@@ -726,7 +729,6 @@ function readSched(root) {
 	return {
 		workDays: [...root.querySelectorAll("[data-day]")].map(el => ({
 			day: el.dataset.day,
-			templateId: el.dataset.template || undefined,
 			shifts: [...el.querySelectorAll(".sched-row")].filter(r => r.querySelector("input"))
 				.map(r => { const [a, b] = r.querySelectorAll("input"); return { start: a.value, end: b.value }; }),
 		})).filter(w => w.shifts.length),
@@ -757,47 +759,21 @@ async function openEmployee(e) {
 		${templates.length ? `<div class="alert" style="margin-bottom:1.2em;flex-direction:column;align-items:stretch">
 			<b>${icon("copy")} Apply a template</b>
 			<div class="row">
-				<select id="t-pick" style="width:auto;flex:1" aria-label="Template">${templates.map(t => `<option value="${t.id}">${esc(t.name)} · ${slotsText(t.slots)}</option>`).join("")}</select>
+				<select id="t-pick" style="width:auto;flex:1" aria-label="Template">${templates.map((t, i) => `<option value="${i}">${esc(t.name)} · ${esc(schedSummary(t.schedule))}</option>`).join("")}</select>
+				<button type="button" class="btn primary" id="t-apply">${icon("check")} Apply</button>
 			</div>
-			<div class="row" role="group" aria-label="Days to apply it to">${DAYS.map((d, i) =>
-				`<button type="button" class="btn ${i < 5 ? "selected" : ""}" data-pickday="${d}" aria-pressed="${i < 5}">${DAY_SHORT[i]}</button>`).join("")}
-				<button type="button" class="btn primary" id="t-apply" style="margin-left:auto">${icon("check")} Apply</button></div>
-			<small class="muted">Replaces the shifts on the selected days. Editing a day by hand detaches it from the template.</small>
+			<small class="muted">Replaces the whole weekly schedule below. You can still adjust it by hand before saving.</small>
 		</div>` : ""}
 		<div id="f-sched">${schedEditor(e.schedule.workDays)}</div>`;
 
 	const sched = body.querySelector("#f-sched");
 	const hours = () => body.querySelector("#f-hours").textContent = `${weeklyHours(readSched(sched))}h / week`;
-	sched.onclick = ev => {
-		const add = ev.target.closest("[data-addshift]"), del = ev.target.closest("[data-del]");
-		if (!add && !del) return;
-		const current = readSched(sched);
-		const day = (add ?? del).closest("[data-day]").dataset.day;
-		let wd = current.workDays.find(w => w.day === day);
-		if (wd) delete wd.templateId; // hand-edited: no longer the template's shape
-		if (add) { if (!wd) current.workDays.push(wd = { day, shifts: [] }); wd.shifts.push({ start: "09:00", end: "17:00" }); }
-		else { const rows = [...del.closest("[data-day]").querySelectorAll(".sched-row")].filter(r => r.querySelector("input")); wd.shifts.splice(rows.indexOf(del.closest(".sched-row")), 1); }
-		sched.innerHTML = schedEditor(current.workDays); hours();
-	};
-	sched.oninput = ev => {
-		const dayEl = ev.target.closest("[data-day]");
-		if (dayEl?.dataset.template) { dayEl.dataset.template = ""; dayEl.querySelector(".badge")?.closest(".sched-row").remove(); }
-		hours();
-	};
+	wireSchedEditor(sched, hours);
 	hours();
-	body.querySelectorAll("[data-pickday]").forEach(b => b.onclick = () => {
-		const on = b.getAttribute("aria-pressed") !== "true";
-		b.setAttribute("aria-pressed", on); b.classList.toggle("selected", on);
-	});
 	body.querySelector("#t-apply")?.addEventListener("click", () => {
-		const t = templates.find(x => x.id === body.querySelector("#t-pick").value);
-		const days = [...body.querySelectorAll('[data-pickday][aria-pressed="true"]')].map(b => b.dataset.pickday);
-		if (!days.length) return toast("Pick at least one day", "danger");
-		const current = readSched(sched);
-		current.workDays = current.workDays.filter(w => !days.includes(w.day))
-			.concat(days.map(day => ({ day, templateId: t.id, shifts: structuredClone(t.slots) })));
-		sched.innerHTML = schedEditor(current.workDays); hours();
-		toast(`${t.name} applied to ${days.length} day(s) — remember to save`);
+		const t = templates[+body.querySelector("#t-pick").value];
+		sched.innerHTML = schedEditor(structuredClone(t.schedule.workDays)); hours();
+		toast(`${t.name} applied — remember to save`);
 	});
 
 	const foot = document.getElementById("dlg-foot");

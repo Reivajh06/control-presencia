@@ -507,7 +507,7 @@ The frontend's view of the contract, with bodies, is at the top of [`api.js`](ma
 ```json
 {
   "employeeId": "…", "from": "2026-12-14", "to": "2026-12-20",
-  "records": [{ "type": "IN", "timestamp": "2026-12-14T09:02:11", "origin": "WEB" }],
+  "records": [{ "id": "…", "employeeId": "…", "type": "IN", "timestamp": "2026-12-14T09:02:11", "origin": "WEB" }],
   "daysWorked": [{ "day": "2026-12-14", "hoursWorked": "PT7H57M", "incidents": ["LATE"] }]
 }
 ```
@@ -528,7 +528,96 @@ Every failure has the same body, produced once by `EndpointHandler`:
 | `409 CONFLICT` | Role or department already exists; role still in use |
 | `500 INTERNAL_SERVER_ERROR` | Unexpected error (generic message, details only in the log) |
 
-> TODO: paste a few real responses captured from a running instance, as evidence.
+### Sample responses
+
+Captured on 2026-12-17 from a running instance seeded with `scripts/seed_demo.py`, through nginx on `localhost:8000`. Only fictional people, and the database was thrown away afterwards, so the ids and the session lead nowhere.
+
+**Log in** — `POST /api/registration/login` with `{"username": "boss", "password": "demo1234"}` → `200`
+
+```json
+{ "sessionToken": "1163202e-36a5-4146-95fe-837ab350afe1", "role": "ADMIN" }
+```
+
+**One employee** from `GET /api/management/employees` → `200` (the list holds the nine seeded people)
+
+```json
+{
+  "id": "6c00b8e5-1189-43c5-ab65-8bed6f9953e6",
+  "name": "Tina Ontime",
+  "role": { "name": "receptionist" },
+  "department": { "name": "Front desk" },
+  "contract": { "start": "2026-01-01T00:00", "end": "2027-12-31T00:00", "freeDaysAllowance": 22 },
+  "schedule": {
+    "workDays": [
+      { "day": "THURSDAY", "shifts": [ { "timeSlots": [ { "start": "10:48", "duration": "PT6H" } ] } ] }
+    ]
+  }
+}
+```
+
+**Live status** — `GET /api/management/employees/status` → `200`, one entry per employee id
+
+```json
+{
+  "employeesStatus": {
+    "6c00b8e5-1189-43c5-ab65-8bed6f9953e6": "PRESENT",
+    "0d5952df-8ccd-4d58-90f6-ad013eff4949": "LATE",
+    "e537c7a5-b970-4d26-9ad5-21483481c8f5": "UPCOMING",
+    "68495419-3629-432d-b56d-1e76d62a73be": "OFF",
+    "4aadb323-2e30-436a-ab10-9676b5c0eac3": "ABSENT",
+    "5da6b0d3-7ca6-477a-b8c0-8ee161a5966e": "ABSENT",
+    "7d891c62-9c17-4668-ace4-effb590935a1": "ABSENT",
+    "81e74a27-537a-41da-ae85-e90f21bff6ff": "ABSENT",
+    "8263f7d8-eae5-4165-8a65-3b420fa939cb": "ABSENT"
+  }
+}
+```
+
+**Current clock-in** of Leo Late (`late`) — `GET /api/management/employee/clock_in/{employee_id}` → `200`
+
+```json
+{ "checkedIn": true, "since": "2026-12-17T10:43:23.594544400" }
+```
+
+**Clock out** — `POST /api/management/employee/clock_in/{employee_id}` with `{"type": "OUT", "origin": "WEB"}` → `200`, empty body. Sending the same OUT again is rejected → `400`
+
+```json
+{
+  "message": "Last clock-in of employee of id 0d5952df-8ccd-4d58-90f6-ad013eff4949 is the same as the specified one OUT",
+  "error": "BAD_REQUEST"
+}
+```
+
+**History** of that day — `GET /api/datahub/history/{employee_id}?from=2026-12-17&to=2026-12-17` → `200`. He clocked in 40 minutes late and out ten seconds later, hence both incidents.
+
+```json
+{
+  "employeeId": "0d5952df-8ccd-4d58-90f6-ad013eff4949",
+  "from": "2026-12-17",
+  "to": "2026-12-17",
+  "records": [
+    { "id": "3f634ebf-2a4b-416d-a5ab-8afd6e157007", "employeeId": "0d5952df-8ccd-4d58-90f6-ad013eff4949",
+      "type": "IN", "timestamp": "2026-12-17T10:43:23.594544400", "origin": "WEB" },
+    { "id": "16cf8865-a2d8-4580-b55e-da17a26514ee", "employeeId": "0d5952df-8ccd-4d58-90f6-ad013eff4949",
+      "type": "OUT", "timestamp": "2026-12-17T10:43:33.637362400", "origin": "WEB" }
+  ],
+  "daysWorked": [
+    { "day": "2026-12-17", "hoursWorked": "PT10.042818S", "incidents": ["LATE", "EARLY_LEAVE"] }
+  ]
+}
+```
+
+**Tolerance** — `GET /api/management/tolerance` → `200`
+
+```json
+{ "toleranceMinutes": 10 }
+```
+
+**Duplicate role** — `POST /api/management/role/waiter` when it already exists → `409`
+
+```json
+{ "message": "Role of name waiter already exists", "error": "CONFLICT" }
+```
 
 ---
 
@@ -640,18 +729,18 @@ cd <module> && mvn test     # one module
 
 ### Manual checks
 
-> TODO: run the assignment's checklist against a clean clone and fill in the results.
+Run on 2026-12-17 against a fresh `git clone -b develop` (commit `23e9110`) with an empty Maven repository: `mvn clean install` passed (89 tests), then the modules were started from the clone's root in the [Quick start](#2-quick-start) order and seeded with `scripts/seed_demo.py`.
 
 | Check (from the assignment) | Result |
 | --- | --- |
-| Run services and frontend from a clean clone | |
+| Run services and frontend from a clean clone | Pass: all four modules start, RabbitMQ shows their four connections, `/` and `/app/` load through nginx; registration printed the first-start token and signing up with it made `boss` the admin |
 | Load the three example schedules (office, restaurant, hospital) | Done with the seed script (live test 2026-12-17) |
 | Assign schedules to fictional people | Done with the seed script (live test 2026-12-17) |
 | Clock in and out, correct case | Recorded and published; shown in *History* |
 | A late arrival, an early leave or an incident shows in the query | `LATE` and `LEFT_EARLY` on the team board; `Late`, `Left early` and `No check-out` per day in *History* |
 | Query records by person and period | *History* by employee and week, through nginx to datahub |
-| Unknown person / duplicate clock-in / out without in / no schedule | |
-| Restart the services: clock-ins and schedules persist | |
+| Unknown person / duplicate clock-in / out without in / no schedule | Pass: `404` "Employee … does not exist" / `400` "Last clock-in … is the same as the specified one IN" / `400` "Cannot clock out if you have not clock in first!" / `400` "… has an empty schedule!" |
+| Restart the services: clock-ins and schedules persist | Pass: after stopping and starting datahub, management and registration, the 10 employees, their schedules, the roles, an open clock-in, a day's history with its incidents and the logins were unchanged; no new token was printed |
 
 ---
 

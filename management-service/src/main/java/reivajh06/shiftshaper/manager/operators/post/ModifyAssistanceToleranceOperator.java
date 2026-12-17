@@ -18,7 +18,7 @@ public class ModifyAssistanceToleranceOperator implements EndpointOperator<Assis
 	private final AssistanceTolerance tolerance;
 	private final EventBroker eventBroker;
 
-	public ModifyAssistanceToleranceOperator(EventBroker eventBroker, AssistanceTolerance tolerance) {
+	public ModifyAssistanceToleranceOperator(AssistanceTolerance tolerance, EventBroker eventBroker) {
 		this.eventBroker = eventBroker;
 		this.tolerance = tolerance;
 	}

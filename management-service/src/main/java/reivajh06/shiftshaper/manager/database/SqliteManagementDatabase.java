@@ -1,13 +1,15 @@
 package reivajh06.shiftshaper.manager.database;
 
-import reivajh06.shiftshaper.infrastructure.exceptions.DatabaseException;
 import reivajh06.shiftshaper.architecture.domain.model.*;
-import reivajh06.shiftshaper.infrastructure.JsonHandler;
 import reivajh06.shiftshaper.architecture.domain.model.schedule.Schedule;
+import reivajh06.shiftshaper.architecture.domain.model.schedule.ScheduleTemplate;
 import reivajh06.shiftshaper.architecture.ports.ManagementDatabase;
+import reivajh06.shiftshaper.infrastructure.JsonHandler;
+import reivajh06.shiftshaper.infrastructure.exceptions.DatabaseException;
 import reivajh06.shiftshaper.infrastructure.sqlite.ResultMapper;
 import reivajh06.shiftshaper.infrastructure.sqlite.SqliteDatabase;
 
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
@@ -78,6 +80,13 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 				);
 				""");
 		execute("CREATE INDEX IF NOT EXISTS clock_ins_by_employee ON clock_ins (employee_id, timestamp);");
+		execute(
+				"""
+				CREATE TABLE IF NOT EXISTS schedule_templates (
+				    name      TEXT PRIMARY KEY NOT NULL COLLATE NOCASE,
+				    schedule  TEXT NOT NULL
+				);
+				""");
 	}
 
 	@Override
@@ -136,6 +145,19 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 	}
 
 	@Override
+	public void registerTemplate(ScheduleTemplate template) {
+		execute(
+				"INSERT INTO schedule_templates (name, schedule) VALUES (?, ?)",
+				List.of(template.name(), JsonHandler.serialize(template.schedule()))
+				);
+	}
+
+	@Override
+	public void removeTemplate(String name) {
+		execute("DELETE FROM schedule_templates WHERE name = ?", List.of(name));
+	}
+
+	@Override
 	public Optional<Role> role(String roleName) {
 		List<Role> result = execute("SELECT * FROM roles WHERE name = ?", List.of(roleName), toRole());
 		return result.isEmpty() ?
@@ -167,7 +189,33 @@ public class SqliteManagementDatabase extends SqliteDatabase implements Manageme
 				: Optional.of(result.getFirst());
 	}
 
-	private static ResultMapper<Employee> toEmployee() {
+	@Override
+	public Optional<ScheduleTemplate> template(String templateName) {
+		List<ScheduleTemplate> result = execute(
+				"SELECT * FROM schedule_templates WHERE name = ?",
+				List.of(templateName),
+				toTemplate()
+		);
+
+		return result.isEmpty() ?
+				Optional.empty()
+				: Optional.of(result.getFirst());
+	}
+
+	private ResultMapper<ScheduleTemplate> toTemplate() {
+		return r -> {
+			try {
+				return new ScheduleTemplate(
+						r.getString("name"),
+						JsonHandler.deserialize(r.getString("schedule"), Schedule.class)
+				);
+			} catch (SQLException e) {
+				throw new DatabaseException("Error while mapping template", e);
+			}
+		};
+	}
+
+	private ResultMapper<Employee> toEmployee() {
 		return r -> {
 			try {
 				String departmentName = r.getString("department");

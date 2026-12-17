@@ -21,10 +21,10 @@
 //   POST | DELETE /api/management/role/{name} | /department/{name}   (admin; role names are stored lowercase)
 //   GET    /api/management/tolerance -> {toleranceMinutes}   (falls back to 10 min if unreachable)
 //   POST   /api/management/tolerance {toleranceMinutes}   (admin; > 0; in memory, back to 10 on restart)
-//   GET    /api/templates                  -> ShiftTemplate[]   (admin)
-//   POST   /api/templates | PUT /api/templates/{id}   ShiftTemplate without id   (admin)
-//   DELETE /api/templates/{id}             (admin; days already using it keep their shifts)
-//            ShiftTemplate {id, name, kind:"CONTINUOUS"|"SPLIT"|"ROTATING"|"ON_CALL", slots:[{start:"08:00", end:"13:00"}]}
+//   GET    /api/management/templates            -> {templates:[{name, schedule}]}   (admin; schedule = the domain Schedule JSON)
+//   POST   /api/management/template             {name, schedule}   (admin; 409 if the name exists)
+//   DELETE /api/management/template/{name}      (admin)
+//            A template is a named weekly schedule. Applying one copies it into the employee form, so employees never reference it.
 //   GET    /api/datahub/history/{employeeId}?from=yyyy-mm-dd&to=yyyy-mm-dd   (optional inclusive filters, omitted = whole history; served by datahub from the datalake)
 //            -> {employeeId, from, to, records:[{type:"IN"|"OUT", timestamp:"2026-12-14T09:02:11", origin}],
 //                daysWorked:[{day:"2026-12-14", hoursWorked:"PT7H57M", incidents:["LATE"|"EARLY_LEAVE"|"OUT_OF_SCHEDULE"|"NO_CHECKOUT"]}]}   (a shift counts on the day of its IN; Duration as ISO-8601)
@@ -32,8 +32,7 @@
 //
 // Auth: "Authorization: Bearer <session>" header; session arrives from registration-service in the URL fragment.
 // Schedule JSON mirrors the domain model, but with LocalTime-style "HH:mm" shift times:
-//   {workDays:[{day:"MONDAY", templateId?:"t2", shifts:[{start:"09:00", end:"13:00"}]}]}
-//   templateId = which template generated the day's shifts (dropped when the day is edited by hand).
+//   {workDays:[{day:"MONDAY", shifts:[{start:"09:00", end:"13:00"}]}]}
 
 const DEMO = new URLSearchParams(location.search).get("demo"); // ?demo=admin | ?demo=employee -> in-memory mock
 
@@ -66,20 +65,22 @@ async function api(method, path, body) {
 const minutes = hhmm => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 const hhmm = mins => `${String(Math.floor(mins / 60) % 24).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 const isoMinutes = iso => { const [, h = 0, m = 0] = /PT(?:(\d+)H)?(?:(\d+)M)?/.exec(iso).map(x => +x || 0); return h * 60 + m; }; // Duration "PT1H30M" -> 90
+const toApiSchedule = schedule => ({ workDays: schedule.workDays.map(({ day, shifts }) => ({ day, shifts: shifts.map(({ start, end }) => {
+	const mins = (minutes(end) - minutes(start) + 1440) % 1440; // end before start = shift crosses midnight
+	return { timeSlots: [{ start, duration: `PT${Math.floor(mins / 60)}H${mins % 60}M` }] };
+}) })) });
+const fromApiSchedule = schedule => schedule && { workDays: schedule.workDays.map(({ day, shifts }) => ({ day, shifts: shifts.flatMap(s => s.timeSlots.map(({ start, duration }) => {
+	return { start: start.slice(0, 5), end: hhmm(minutes(start) + isoMinutes(duration)) };
+})) })) };
 const toApiProfile = ({ contract, schedule, ...rest }) => ({
 	...rest,
 	contract: { ...contract, start: `${contract.start}T00:00`, end: `${contract.end}T00:00` },
-	schedule: { workDays: schedule.workDays.map(({ day, shifts }) => ({ day, shifts: shifts.map(({ start, end }) => {
-		const mins = (minutes(end) - minutes(start) + 1440) % 1440; // end before start = shift crosses midnight
-		return { timeSlots: [{ start, duration: `PT${Math.floor(mins / 60)}H${mins % 60}M` }] };
-	}) })) },
+	schedule: toApiSchedule(schedule),
 });
 const fromApiProfile = ({ contract, schedule, ...rest }) => ({
 	...rest,
 	contract: contract && { ...contract, start: String(contract.start).slice(0, 10), end: String(contract.end).slice(0, 10) },
-	schedule: schedule && { workDays: schedule.workDays.map(({ day, shifts }) => ({ day, shifts: shifts.flatMap(s => s.timeSlots.map(({ start, duration }) => {
-		return { start: start.slice(0, 5), end: hhmm(minutes(start) + isoMinutes(duration)) };
-	})) })) },
+	schedule: fromApiSchedule(schedule),
 });
 
 // same origin: nginx routes /api/registration/* to registration and serves its login page at /
@@ -92,12 +93,12 @@ const REGISTRATION_URL = DEMO ? "../../../../../registration-service/src/main/re
 // shortcut: whole mock lives here so the UI can be clicked through before the backend exists; delete once endpoints are real.
 const wk = (days, start, end) => ({ workDays: days.map(day => ({ day, shifts: [{ start, end }] })) });
 const MF = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"];
-const fromTemplate = (days, t) => ({ workDays: days.map(day => ({ day, templateId: t.id, shifts: structuredClone(t.slots) })) });
+const split = (days, ...slots) => ({ workDays: days.map(day => ({ day, shifts: slots.map(([start, end]) => ({ start, end })) })) });
 const TEMPLATES = [
-	{ id: "t1", name: "Office day", kind: "CONTINUOUS", slots: [{ start: "08:00", end: "15:00" }] },
-	{ id: "t2", name: "Restaurant split", kind: "SPLIT", slots: [{ start: "08:00", end: "13:00" }, { start: "15:00", end: "18:00" }] },
-	{ id: "t3", name: "Hospital night", kind: "ROTATING", slots: [{ start: "22:00", end: "06:00" }] },
-	{ id: "t4", name: "Weekend on-call", kind: "ON_CALL", slots: [{ start: "10:00", end: "22:00" }] },
+	{ name: "Receptionist", schedule: wk(MF, "09:00", "17:00") },
+	{ name: "Cook", schedule: split(MF, ["08:00", "13:00"], ["15:00", "18:00"]) },
+	{ name: "Night nurse", schedule: wk(["MONDAY", "WEDNESDAY", "FRIDAY"], "22:00", "06:00") },
+	{ name: "Weekend on-call", schedule: wk(["SATURDAY", "SUNDAY"], "10:00", "22:00") },
 ];
 const contract = (n = 22) => ({ start: "2026-01-01", end: "2027-12-31", freeDaysAllowance: n });
 const nowHHMM = (d = 0) => { const t = new Date(Date.now() + d * 60000); return `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`; };
@@ -114,8 +115,8 @@ const db = {
 		{ id: "e1", name: "Javier Ruiz", username: "javier", role: "EMPLOYEE", job: "receptionist", department: "Front desk", status: "offline", contract: contract(), schedule: { workDays: [...wk(MF, "09:00", "17:00").workDays.filter(w => w.day !== todayName()), { day: todayName(), shifts: [{ start: nowHHMM(8), end: nowHHMM(8 * 60) }] }] } },
 		{ id: "e2", name: "Marta Gil", username: "marta", role: "EMPLOYEE", job: "receptionist", department: "Front desk", status: "available", contract: contract(), schedule: wk(MF, "07:00", "15:00") },
 		{ id: "e3", name: "Ana Torres", username: "ana", role: "EMPLOYEE", job: "cook", department: "Kitchen", status: "away", contract: contract(), schedule: wk(["WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"], "12:00", "20:00") },
-		{ id: "e4", name: "Pablo Díaz", username: "pablo", role: "EMPLOYEE", job: "cook", department: "Kitchen", status: "missed", contract: contract(), schedule: fromTemplate(MF, TEMPLATES[1]) },
-		{ id: "e5", name: "Lucía Vega", username: "lucia", role: "EMPLOYEE", department: null, status: "offline", contract: contract(), schedule: fromTemplate(["SATURDAY", "SUNDAY"], TEMPLATES[3]) },
+		{ id: "e4", name: "Pablo Díaz", username: "pablo", role: "EMPLOYEE", job: "cook", department: "Kitchen", status: "missed", contract: contract(), schedule: structuredClone(TEMPLATES[1].schedule) },
+		{ id: "e5", name: "Lucía Vega", username: "lucia", role: "EMPLOYEE", department: null, status: "offline", contract: contract(), schedule: structuredClone(TEMPLATES[3].schedule) },
 	],
 	unassigned: [{ id: "n1", username: "newhire", role: "EMPLOYEE" }], // registered with a token, no employee yet
 	daysOff: [
@@ -141,6 +142,8 @@ async function mockApi(method, path, body) {
 	const route = `${method} ${path.replace(/\/[a-z]\d+(?=\/|$)/, "/:id")}`;
 	const id = path.match(/\/([a-z]\d+)(?=\/|$)/)?.[1];
 	const clone = x => structuredClone(x);
+	const tpl = path.match(/^\/api\/management\/template\/(.+)$/);
+	if (tpl && method === "DELETE") { db.templates = db.templates.filter(t => t.name !== decodeURIComponent(tpl[1])); return null; }
 	const named = path.match(/^\/api\/management\/(role|department)\/(.+)$/);
 	if (named) {
 		const list = named[1] === "role" ? db.roles : db.departments;
@@ -174,10 +177,10 @@ async function mockApi(method, path, body) {
 		case "POST /api/days-off/:id/deny": db.daysOff.find(d => d.id === id).status = "DENIED"; return null;
 		case "GET /api/log": return clone(db.log);
 		case "POST /api/registration/token": return { token: { value: crypto.randomUUID(), createdAt: new Date().toISOString() } };
-		case "GET /api/templates": return clone(db.templates);
-		case "POST /api/templates": { const t = { ...body, id: "t" + Date.now() }; db.templates.push(t); return clone(t); }
-		case "PUT /api/templates/:id": Object.assign(db.templates.find(t => t.id === id), body); return null;
-		case "DELETE /api/templates/:id": db.templates = db.templates.filter(t => t.id !== id); return null;
+		case "GET /api/management/templates": return { templates: db.templates.map(t => ({ name: t.name, schedule: toApiSchedule(t.schedule) })) };
+		case "POST /api/management/template":
+			if (db.templates.some(t => t.name === body.name)) throw new Error(`Template ${body.name} already exists`);
+			db.templates.push({ name: body.name, schedule: fromApiSchedule(body.schedule) }); return null;
 		case "GET /api/management/tolerance": return { toleranceMinutes: db.settings.warningWindowMinutes };
 		case "POST /api/management/tolerance": db.settings.warningWindowMinutes = body.toleranceMinutes; return null;
 		case "GET /api/datahub/history/:id": return mockHistory(id, query.get("from"), query.get("to"));
