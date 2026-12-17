@@ -1,21 +1,13 @@
 // Management API client + the contract the backend is expected to implement.
 //
-//   GET    /api/me                         -> Me {id, name, username, role:"ADMIN"|"EMPLOYEE", department, schedule, contract}
 //   GET    /api/management/employee/clock_in/{employeeId}   -> {checkedIn, since}   (since = time of the last clock event, null if none)
 //   POST   /api/management/employee/clock_in/{employeeId}   {type:"IN"|"OUT", origin:"WEB"}   (server sets the timestamp)
-//   PUT    /api/me/status                  {status:"available"|"away"}  presence, only while checked in (visual only)
-//   GET    /api/me/days-off                -> DayOff[]
-//   POST   /api/me/days-off                {dates:["2026-12-24", ...]}
 //   GET    /api/registration/accounts -> {accounts:[{id, username, accountRole}]}  (admin; served by registration-service)
 //   GET    /api/management/employees              -> {employees: Employee[]}  (admin; employee id = account id)
 //   GET    /api/management/employees/status       -> {employeesStatus: {[employeeId]: "OFF"|"UPCOMING"|"PRESENT"|"LATE"|"ABSENT"|"CHECKOUT_PENDING"|"LEFT_EARLY"|"DONE"}}
 //   POST   /api/management/employee/{accountId}   {name, role:{name}, department:{name}|null, contract, schedule}   (admin; assigns the employee to the account)
 //   DELETE /api/management/employee/{accountId}   (admin; publishes EMPLOYEE_REMOVAL, registration then removes the account)
 //   DELETE /api/registration/account/{id}    (admin; only for accounts with no employee assigned; served by registration-service)
-//   GET    /api/days-off                   -> DayOff[] of everyone (admin)
-//   POST   /api/days-off/{id}/approve | /deny             (admin)
-//   GET    /api/log                        -> Event[] newest first (admin)
-//            Event {id, type:"MISSED_CHECK_IN"|"MISSED_CHECK_OUT"|"LATE_CHECK_IN"|"DAY_OFF_REQUEST", employeeName, date:"yyyy-mm-dd", time?, expected?, detail?}
 //   POST   /api/registration/token -> {token: {value, createdAt}}   (admin; served by registration-service, no list endpoint)
 //   GET    /api/management/roles | /departments   -> {roles:[{name}]} | {departments:[{name}]}   (admin)
 //   POST | DELETE /api/management/role/{name} | /department/{name}   (admin; names keep their spelling and compare ignoring case)
@@ -28,7 +20,7 @@
 //   GET    /api/datahub/history/{employeeId}?from=yyyy-mm-dd&to=yyyy-mm-dd   (optional inclusive filters, omitted = whole history; served by datahub from the datalake)
 //            -> {employeeId, from, to, records:[{type:"IN"|"OUT", timestamp:"2026-12-14T09:02:11", origin}],
 //                daysWorked:[{day:"2026-12-14", hoursWorked:"PT7H57M", incidents:["LATE"|"EARLY_LEAVE"|"OUT_OF_SCHEDULE"|"NO_CHECKOUT"]}]}   (a shift counts on the day of its IN; Duration as ISO-8601)
-//   POST   /api/logout
+//   POST   /api/registration/logout   (served by registration-service; ends the session)
 //
 // Auth: "Authorization: Bearer <session>" header; session arrives from registration-service in the URL fragment.
 // Schedule JSON mirrors the domain model, but with LocalTime-style "HH:mm" shift times:
@@ -40,9 +32,14 @@ const session = {
 	get: () => sessionStorage.getItem("ss-session"),
 	set: t => sessionStorage.setItem("ss-session", t),
 	clear: () => ["ss-session", "ss-role", "ss-user"].forEach(k => sessionStorage.removeItem(k)),
-	// role/username come from registration's login, used until management serves /api/me
+	// role/username come from registration's login
 	account: () => ({ role: sessionStorage.getItem("ss-role"), username: sessionStorage.getItem("ss-user") }),
 };
+if (DEMO) { // the demo signs in as a mock account so the app finds "me" the same way as with the real backend
+	session.set("demo");
+	sessionStorage.setItem("ss-role", DEMO === "admin" ? "ADMIN" : "EMPLOYEE");
+	sessionStorage.setItem("ss-user", DEMO === "admin" ? "laura" : "javier");
+}
 
 async function api(method, path, body) {
 	if (DEMO) return mockApi(method, path, body);
@@ -86,6 +83,7 @@ const fromApiProfile = ({ contract, schedule, ...rest }) => ({
 // same origin: nginx routes /api/registration/* to registration and serves its login page at /
 const TOKEN_URL = "/api/registration/token";
 const ACCOUNTS_URL = "/api/registration/accounts";
+const LOGOUT_URL = "/api/registration/logout";
 const accountUrl = id => `/api/registration/account/${id}`;
 const REGISTRATION_URL = DEMO ? "../../../../../registration-service/src/main/resources/web/index.html?demo" : "/";
 
@@ -119,24 +117,10 @@ const db = {
 		{ id: "e5", name: "Lucía Vega", username: "lucia", role: "EMPLOYEE", department: null, status: "offline", contract: contract(), schedule: structuredClone(TEMPLATES[3].schedule) },
 	],
 	unassigned: [{ id: "n1", username: "newhire", role: "EMPLOYEE" }], // registered with a token, no employee yet
-	daysOff: [
-		{ id: "d1", employeeId: "e1", employeeName: "Javier Ruiz", dates: ["2026-12-24", "2026-12-26"], status: "PENDING" },
-		{ id: "d2", employeeId: "e3", employeeName: "Ana Torres", dates: ["2026-12-31"], status: "PENDING" },
-		{ id: "d3", employeeId: "e1", employeeName: "Javier Ruiz", dates: ["2026-12-04"], status: "APPROVED" },
-	],
-	log: [
-		{ id: "x1", employeeName: "Pablo Díaz", type: "MISSED_CHECK_IN", expected: "08:00", date: new Date().toLocaleDateString("sv") },
-		{ id: "x4", employeeName: "Marta Gil", type: "LATE_CHECK_IN", time: "07:12", expected: "07:00", date: new Date().toLocaleDateString("sv") },
-		{ id: "x2", employeeName: "Ana Torres", type: "MISSED_CHECK_OUT", expected: "20:00", date: "2026-12-09" },
-		{ id: "x3", employeeName: "Ana Torres", type: "DAY_OFF_REQUEST", time: "18:40", detail: "31 Dec", date: "2026-12-09" },
-		{ id: "x5", employeeName: "Javier Ruiz", type: "DAY_OFF_REQUEST", time: "10:05", detail: "24 Dec, 26 Dec", date: "2026-12-08" },
-	],
 };
 
 async function mockApi(method, path, body) {
 	await new Promise(r => setTimeout(r, 120));
-	const meId = DEMO === "admin" ? "a1" : "e1";
-	const me = db.employees.find(e => e.id === meId);
 	const query = new URL(path, location.href).searchParams;
 	path = path.split("?")[0];
 	const route = `${method} ${path.replace(/\/[a-z]\d+(?=\/|$)/, "/:id")}`;
@@ -155,12 +139,8 @@ async function mockApi(method, path, body) {
 	switch (route) {
 		case "GET /api/management/roles": return { roles: clone(db.roles) };
 		case "GET /api/management/departments": return { departments: clone(db.departments) };
-		case "GET /api/me": return clone(me);
 		case "GET /api/management/employee/clock_in/:id": { const e = db.employees.find(e => e.id === id); return { checkedIn: ["available", "away"].includes(e.status), since: null }; }
 		case "POST /api/management/employee/clock_in/:id": db.employees.find(e => e.id === id).status = body.type === "IN" ? "available" : "offline"; return null;
-		case "PUT /api/me/status": me.status = body.status; return null;
-		case "GET /api/me/days-off": return clone(db.daysOff.filter(d => d.employeeId === meId));
-		case "POST /api/me/days-off": db.daysOff.push({ id: "d" + Date.now(), employeeId: meId, employeeName: me.name, dates: body.dates, status: "PENDING" }); return null;
 		case "GET /api/registration/accounts": return { accounts: [...db.employees, ...db.unassigned].map(e => ({ id: e.id, username: e.username, accountRole: e.role })) };
 		case "DELETE /api/registration/account/:id": db.unassigned = db.unassigned.filter(a => a.id !== id); return null;
 		case "GET /api/management/employees/status": return { employeesStatus: Object.fromEntries(db.employees.map(e => [e.id, { available: "PRESENT", away: "LATE", missed: "ABSENT" }[e.status] ?? "OFF"])) };
@@ -172,10 +152,6 @@ async function mockApi(method, path, body) {
 			Object.assign(e, rest, { job: role.name, department: department?.name ?? null }); return null;
 		}
 		case "DELETE /api/management/employee/:id": db.employees = db.employees.filter(e => e.id !== id); return null;
-		case "GET /api/days-off": return clone(db.daysOff);
-		case "POST /api/days-off/:id/approve": db.daysOff.find(d => d.id === id).status = "APPROVED"; return null;
-		case "POST /api/days-off/:id/deny": db.daysOff.find(d => d.id === id).status = "DENIED"; return null;
-		case "GET /api/log": return clone(db.log);
 		case "POST /api/registration/token": return { token: { value: crypto.randomUUID(), createdAt: new Date().toISOString() } };
 		case "GET /api/management/templates": return { templates: db.templates.map(t => ({ name: t.name, schedule: toApiSchedule(t.schedule) })) };
 		case "POST /api/management/template":
@@ -184,7 +160,7 @@ async function mockApi(method, path, body) {
 		case "GET /api/management/tolerance": return { toleranceMinutes: db.settings.warningWindowMinutes };
 		case "POST /api/management/tolerance": db.settings.warningWindowMinutes = body.toleranceMinutes; return null;
 		case "GET /api/datahub/history/:id": return mockHistory(id, query.get("from"), query.get("to"));
-		case "POST /api/logout": return null;
+		case "POST /api/registration/logout": return null;
 	}
 	throw new Error(`Mock: no route for ${method} ${path}`);
 }

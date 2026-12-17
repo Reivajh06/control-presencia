@@ -236,14 +236,10 @@ details.history > summary { cursor: pointer; font-weight: 700; font-size: 1.2rem
 	font-family: inherit; color: inherit; text-align: left;
 }
 .cal div.day { cursor: default; }
-.cal button.day:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 50%, transparent); outline-offset: 2px; }
 .cal .day.out { opacity: .35; cursor: default; }
 .cal .day.today { border-color: var(--brand); }
-.cal .day.selected { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, var(--surface-2)); }
 .cal .day .n { font-weight: 700; }
 .cal .chip { font-size: .75rem; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--brand) 20%, transparent); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal .chip.off     { background: color-mix(in srgb, var(--ok) 25%, transparent); }
-.cal .chip.pending { background: color-mix(in srgb, var(--warn) 25%, transparent); }
 .legend { display: flex; gap: 1.2em; flex-wrap: wrap; font-size: .9rem; color: var(--muted); margin-top: 1em; }
 .legend span { display: inline-flex; align-items: center; gap: .4em; }
 .legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
@@ -260,6 +256,18 @@ details.history > summary { cursor: pointer; font-weight: 700; font-size: 1.2rem
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: .8em; }
 .week div { text-align: center; font-size: .75rem; font-weight: 700; padding: .3em 0; border-radius: 6px; background: var(--surface-2); color: var(--muted); }
 .week div.on { background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--text); }
+
+/* ---------- Today: this week's worked hours ---------- */
+.mini-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-top: 1em; }
+.mini-day { display: flex; flex-direction: column; gap: .35em; padding: .8em; border-radius: var(--radius-sm); background: var(--surface-2); border: 2px solid transparent; min-width: 0; }
+.mini-day.today { border-color: var(--brand); }
+.mini-day.future { opacity: .45; }
+.mini-day .worked { font-size: 1.15rem; font-weight: 800; }
+.mini-day .bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 20%, transparent); overflow: hidden; }
+.mini-day .bar i { display: block; height: 100%; background: var(--brand); border-radius: inherit; }
+.mini-day .bar i.full { background: var(--ok); }
+.mini-day .badge { font-size: .7rem; padding: 1px 6px; align-self: flex-start; }
+@media (max-width: 900px) { .mini-week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ---------- lists & tables ---------- */
 .list { display: flex; flex-direction: column; gap: 10px; }

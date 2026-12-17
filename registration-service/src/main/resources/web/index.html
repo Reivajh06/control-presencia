@@ -18,7 +18,7 @@
 			<ul>
 				<li><i data-icon="clock"></i> Check in and out of your shifts</li>
 				<li><i data-icon="calendar"></i> See your weekly schedule at a glance</li>
-				<li><i data-icon="palm"></i> Request days off in two clicks</li>
+				<li><i data-icon="bell"></i> Get reminded before your shift starts</li>
 				<li><i data-icon="shield"></i> Invite-only accounts</li>
 			</ul>
 		</div>
@@ -29,43 +29,6 @@
 		<button class="btn icon ghost theme-toggle corner" aria-label="Toggle theme"></button>
 
 		<section class="auth-card card">
-			<form id="setup" class="hidden" autocomplete="off">
-				<span class="badge ok" style="margin-bottom:.8em"><i data-icon="shield"></i> First-time setup</span>
-				<h2>Create the administrator account</h2>
-				<p class="muted">ShiftShaper has no administrator yet. This account manages schedules, requests and invites.</p>
-
-				<div class="alert ok hidden" id="setup-token-box" style="margin-bottom:1.2em">
-					<i data-icon="key"></i>
-					<div style="flex:1">
-						<small>Your setup token (only shown on the server machine):</small>
-						<div class="row between"><code id="setup-token" style="font-size:1.3rem;font-weight:700"></code>
-							<button class="btn" type="button" id="setup-copy"><i data-icon="copy"></i> Copy</button></div>
-					</div>
-				</div>
-				<div class="alert hidden" id="setup-token-hint" style="margin-bottom:1.2em">
-					<i data-icon="key"></i>
-					<small>Find the <b>setup token</b> in the server console, printed when ShiftShaper started for the first time.</small>
-				</div>
-
-				<div class="field">
-					<label for="s-token">Setup token</label>
-					<div class="input-icon"><i data-icon="key"></i><input id="s-token" name="registrationToken" class="mono" required></div>
-				</div>
-				<div class="field">
-					<label for="s-user">Admin username</label>
-					<div class="input-icon"><i data-icon="user"></i><input id="s-user" name="username" required minlength="3" autocomplete="username"></div>
-				</div>
-				<div class="field">
-					<label for="s-pass">Password</label>
-					<div class="input-icon"><i data-icon="lock"></i><input id="s-pass" name="password" type="password" required minlength="8" autocomplete="new-password"></div>
-				</div>
-				<div class="field">
-					<label for="s-pass2">Repeat password</label>
-					<div class="input-icon"><i data-icon="lock"></i><input id="s-pass2" type="password" required minlength="8" autocomplete="new-password"></div>
-				</div>
-				<button class="btn primary block" type="submit"><i data-icon="shield"></i> Create administrator</button>
-			</form>
-
 			<div class="tabs" role="tablist">
 				<button role="tab" aria-selected="true" data-tab="login"><i data-icon="login"></i> Log in</button>
 				<button role="tab" aria-selected="false" data-tab="register"><i data-icon="userPlus"></i> Create account</button>

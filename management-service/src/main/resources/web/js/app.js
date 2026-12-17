@@ -21,12 +21,6 @@ const ASSISTANCE = {
 };
 const ALERTING = ["LATE", "ABSENT", "CHECKOUT_PENDING", "LEFT_EARLY"]; // what the boss gets pinged about
 const PICKABLE = ["available", "away"]; // user-chosen presence, only while checked in; offline/missed come from attendance
-const LOG_TYPES = {
-	MISSED_CHECK_IN: { label: "Missed check-in", badge: "danger", icon: "alert", text: "did not check in" },
-	MISSED_CHECK_OUT: { label: "Missed check-out", badge: "danger", icon: "logout", text: "did not check out" },
-	LATE_CHECK_IN: { label: "Late check-in", badge: "warn", icon: "clock", text: "checked in late" },
-	DAY_OFF_REQUEST: { label: "Day-off request", badge: "", icon: "palm", text: "requested days off" },
-};
 // ShiftIncident from datahub's history, evaluated against the schedule in force that day
 const INCIDENTS = {
 	LATE: { label: "Late", badge: "warn" },
@@ -52,12 +46,12 @@ const schedSummary = schedule => {
 };
 const LOCALE = "en-GB"; // English text, 24h clock, Monday-first dates
 const TITLES = {
-	today: "Today", calendar: "Calendar", "days-off": "My days off", history: "History",
-	team: "Team", inbox: "Inbox", tokens: "Invite tokens", settings: "Settings",
+	today: "Today", calendar: "Calendar", history: "History",
+	team: "Team", tokens: "Invite tokens", settings: "Settings",
 };
-const ADMIN_VIEWS = ["team", "inbox", "tokens", "settings"];
+const ADMIN_VIEWS = ["team", "tokens", "settings"];
 
-let me, settings, attendance = "offline", teamDept = "all", logFilter = "all", inboxTab = "requests", historyEmp, historyRange;
+let me, settings, attendance = "offline", teamDept = "all", historyEmp, historyRange;
 const removing = new Set(); // employee ids deleted here whose account registration hasn't removed yet
 const viewEl = document.getElementById("view");
 const isAdmin = () => me.role === "ADMIN";
@@ -89,7 +83,6 @@ const nameOf = x => x?.name ?? x ?? null; // management sends Role/Department as
 const blankContract = () => { const d = new Date(); const end = new Date(d); end.setFullYear(d.getFullYear() + 1); return { start: isoDate(d), end: isoDate(end), freeDaysAllowance: 22 }; };
 const weekOf = d => { const mon = new Date(d); mon.setDate(d.getDate() - (d.getDay() + 6) % 7); const sun = new Date(mon); sun.setDate(mon.getDate() + 6); return { from: isoDate(mon), to: isoDate(sun) }; };
 const fmtDuration = iso => { const m = isoMinutes(iso ?? "PT0M"); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
-const fmtDates = dates => dates.map(d => new Date(d + "T00:00").toLocaleDateString(LOCALE, { day: "numeric", month: "short" })).join(", ");
 
 async function act(promise, okMsg) {
 	try { await promise; if (okMsg) toast(okMsg); return true; }
@@ -113,12 +106,12 @@ const loadAttendance = (fallback = "offline") => !me.id ? Promise.resolve("offli
 
 	const { role, username } = session.account();
 	[me, settings] = await Promise.all([
-		api("GET", "/api/me").catch(() => ({ id: null, name: username || "You", username, role, department: null, contract: blankContract(), schedule: { workDays: [] } })),
+		{ id: null, name: username || "You", username, role, department: null, contract: blankContract(), schedule: { workDays: [] } },
 		api("GET", "/api/management/tolerance").then(r => ({ warningWindowMinutes: r.toleranceMinutes, departments: [] }))
 			.catch(() => ({ warningWindowMinutes: 10, departments: [] })),
 	]);
-	// shortcut: /api/me doesn't exist yet, so find our account by username and our employee profile by id; drop once it does
-	if (!me.id) {
+	// management has no "who am I" endpoint: find our account by username and our employee profile by id
+	{
 		const account = (await api("GET", ACCOUNTS_URL).catch(() => ({ accounts: [] }))).accounts.find(a => a.username === username);
 		const profile = account && (await api("GET", "/api/management/employees").catch(() => ({ employees: [] }))).employees.find(e => e.id === account.id);
 		if (account) Object.assign(me, { id: account.id }, profile && { ...fromApiProfile(profile), role, department: profile.department?.name ?? null });
@@ -130,17 +123,14 @@ const loadAttendance = (fallback = "offline") => !me.id ? Promise.resolve("offli
 	document.getElementById("me-avatar").textContent = initials(me.name);
 	document.getElementById("me-name").textContent = me.name;
 	renderStatus();
-	document.getElementById("logout").onclick = async () => { await api("POST", "/api/logout").catch(() => {}); session.clear(); location.href = REGISTRATION_URL; };
+	document.getElementById("logout").onclick = async () => { await api("POST", LOGOUT_URL).catch(() => {}); session.clear(); location.href = REGISTRATION_URL; };
 
 	window.addEventListener("hashchange", route);
 	route();
 	checkShiftWarnings();
 	setInterval(checkShiftWarnings, 20_000); // also the chime's repeat rate while a warning is up
 	setInterval(() => document.querySelectorAll("[data-clock]").forEach(el => el.textContent = new Date().toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" })), 1000);
-	if (isAdmin()) {
-		const badges = () => refreshBadges().catch(() => {}); badges(); setInterval(badges, 30_000);
-		watchAssistance(); setInterval(watchAssistance, 20_000);
-	}
+	if (isAdmin()) { watchAssistance(); setInterval(watchAssistance, 20_000); }
 })();
 
 async function route() {
@@ -172,24 +162,6 @@ async function watchAssistance() {
 	assistancePrimed = true;
 }
 
-// Inbox counter = pending requests + today's misses. Only new pending requests pop up; misses are just logged.
-const seenRequests = new Set();
-let primed = false;
-async function refreshBadges() {
-	const [reqs, log] = await Promise.all([api("GET", "/api/days-off"), api("GET", "/api/log")]);
-	const pending = reqs.filter(r => r.status === "PENDING");
-	const misses = log.filter(e => e.date === isoDate(new Date()) && LOG_TYPES[e.type]?.badge === "danger").length;
-	const el = document.getElementById("inbox-count");
-	el.textContent = pending.length + misses;
-	el.classList.toggle("hidden", !(pending.length + misses));
-	for (const r of pending) {
-		if (seenRequests.has(r.id)) continue;
-		seenRequests.add(r.id);
-		if (primed) toast(`${r.employeeName} requested ${r.dates.length} day(s) off`, "warn", "palm");
-	}
-	primed = true;
-}
-
 // ---------- presence (Teams/Discord-style status) ----------
 function renderStatus() {
 	document.getElementById("me-dot").className = `dot ${attendance}`;
@@ -203,9 +175,9 @@ function renderStatus() {
 	menu.querySelectorAll("[data-attend]").forEach(b => b.onclick = () => attend(b.dataset.attend));
 }
 
-async function setStatus(s) {
+// Available/Away is only shown to the user themself; the server knows just IN/OUT
+function setStatus(s) {
 	document.querySelector(".status-menu").open = false;
-	if (!await act(api("PUT", "/api/me/status", { status: s }))) return;
 	attendance = s;
 	renderStatus();
 	if (location.hash.includes("today") || !location.hash) route();
@@ -287,12 +259,39 @@ async function attend(action) {
 	}
 }
 
+// Today's "This week" card: hours worked per day from datahub against the hours scheduled that day
+function miniWeek({ from }, history) {
+	const head = total => `<div class="row between"><h3>${icon("list")} This week</h3>
+		<div class="row">${total}<a class="btn ghost" href="#/history">Full history ${icon("right")}</a></div></div>`;
+	if (!me.id) return "";
+	if (!history) return `<div class="card" style="margin-top:var(--gap)">${head("")}<p class="muted">History is not available right now.</p></div>`;
+	const worked = new Map(history.daysWorked.map(d => [d.day, d]));
+	const todayIso = isoDate(new Date());
+	const totalMinutes = history.daysWorked.reduce((n, d) => n + isoMinutes(d.hoursWorked), 0);
+	const days = DAYS.map((_, i) => {
+		const d = new Date(from + "T00:00"); d.setDate(d.getDate() + i);
+		const iso = isoDate(d), day = worked.get(iso);
+		const scheduled = shiftsOn(me.schedule, d).reduce((h, s) => h + shiftHours(s), 0);
+		const mins = day ? isoMinutes(day.hoursWorked) : 0;
+		const pct = scheduled ? Math.min(100, Math.round(mins / 60 / scheduled * 100)) : (mins ? 100 : 0);
+		const value = day ? fmtDuration(day.hoursWorked) : iso > todayIso ? "" : scheduled ? "0h 00m" : "—";
+		return `<div class="mini-day ${iso === todayIso ? "today" : ""} ${iso > todayIso ? "future" : ""}">
+			<small class="muted">${DAY_SHORT[i]} ${d.getDate()}</small>
+			<span class="worked">${value || "&nbsp;"}</span>
+			<div class="bar" title="${scheduled ? `${Math.round(scheduled * 10) / 10}h scheduled` : "Not scheduled"}"><i class="${pct >= 100 ? "full" : ""}" style="width:${pct}%"></i></div>
+			<small class="muted">${scheduled ? `of ${Math.round(scheduled * 10) / 10}h` : "Off"}</small>
+			${(day?.incidents ?? []).map(x => `<span class="badge ${INCIDENTS[x]?.badge ?? ""}">${INCIDENTS[x]?.label ?? esc(x)}</span>`).join("")}
+		</div>`;
+	}).join("");
+	return `<div class="card" style="margin-top:var(--gap)">${head(`<span class="badge">${fmtDuration(`PT${Math.floor(totalMinutes / 60)}H${totalMinutes % 60}M`)} worked</span>`)}
+		<div class="mini-week">${days}</div></div>`;
+}
+
 // ---------- views ----------
 const VIEWS = {
 	async today() {
-		// shortcut: days off have no backend yet, so a 404 means "none"; drop the catch once the endpoint exists
-		const daysOff = await api("GET", "/api/me/days-off").catch(() => []);
-		const used = daysOff.filter(d => d.status === "APPROVED").reduce((n, d) => n + d.dates.length, 0);
+		const week = weekOf(new Date());
+		const history = me.id ? await api("GET", `/api/datahub/history/${me.id}?from=${week.from}&to=${week.to}`).catch(() => null) : null;
 		const midnight = new Date().setHours(0, 0, 0, 0); // shifts overlapping today, so a night shift from yesterday still shows
 		const today = shiftsAround(new Date()).filter(x => x.end > midnight && x.start < midnight + 86400000).map(x => x.s);
 		const next = (() => {
@@ -322,11 +321,12 @@ const VIEWS = {
 			<div class="card">
 				<h3>${icon("briefcase")} My week</h3>
 				<div class="row between"><div><div class="stat">${weeklyHours(me.schedule)}h</div><small class="muted">per week</small></div>
-				<div><div class="stat">${me.contract.freeDaysAllowance - used}</div><small class="muted">free days left</small></div></div>
+				<div><div class="stat">${me.contract.freeDaysAllowance}</div><small class="muted">free days by contract</small></div></div>
 				${weekStrip(me.schedule)}
 				<p class="muted" style="margin-top:1em">Contract until ${new Date(me.contract.end).toLocaleDateString(LOCALE)}</p>
 			</div>
-		</div>`;
+		</div>
+		${miniWeek(week, history)}`;
 		viewEl.querySelectorAll("[data-a]").forEach(b => b.onclick = () => attend(b.dataset.a));
 		viewEl.querySelectorAll("[data-s]").forEach(b => b.onclick = () => setStatus(b.dataset.s));
 		viewEl.querySelector("#notif")?.addEventListener("click", () => Notification.requestPermission().then(() => route()));
@@ -335,13 +335,10 @@ const VIEWS = {
 
 	async calendar() {
 		const employees = isAdmin() ? (await api("GET", "/api/management/employees")).employees.map(fromApiProfile).map(e => ({ ...e, department: nameOf(e.department) })) : null;
-		const state = { offset: 0, who: me.id, selected: new Set() };
+		const state = { offset: 0, who: me.id };
 
 		const draw = async () => {
 			const person = state.who === me.id ? me : employees.find(e => e.id === state.who);
-			const daysOff = await (state.who === me.id ? api("GET", "/api/me/days-off") : api("GET", "/api/days-off").then(all => all.filter(d => d.employeeId === state.who))).catch(() => []); // shortcut: no days-off backend yet
-			const offMap = new Map(daysOff.filter(d => d.status !== "DENIED").flatMap(d => d.dates.map(x => [x, d.status])));
-			const own = state.who === me.id;
 			const first = new Date(); first.setDate(1); first.setMonth(first.getMonth() + state.offset);
 			const startGrid = new Date(first); startGrid.setDate(1 - (first.getDay() + 6) % 7);
 			const todayIso = isoDate(new Date());
@@ -349,15 +346,9 @@ const VIEWS = {
 			let cells = DAY_SHORT.map(d => `<div class="dow">${d}</div>`).join("");
 			for (let i = 0; i < 42; i++) {
 				const d = new Date(startGrid); d.setDate(startGrid.getDate() + i);
-				const iso = isoDate(d), off = offMap.get(iso), inMonth = d.getMonth() === first.getMonth();
-				const chips = off ? `<span class="chip ${off === "APPROVED" ? "off" : "pending"}">${off === "APPROVED" ? "Day off" : "Pending"}</span>`
-					: shiftsOn(person.schedule, d).map(s => `<span class="chip" title="${s.start}–${s.end}">${short(s.start)}–${short(s.end)}</span>`).join("");
-				const pickable = own && inMonth && iso > todayIso && !off;
-				const cls = `day ${inMonth ? "" : "out"} ${iso === todayIso ? "today" : ""} ${state.selected.has(iso) ? "selected" : ""}`;
-				const inner = `<span class="n">${d.getDate()}</span>${chips}`;
-				cells += pickable
-					? `<button type="button" class="${cls}" data-iso="${iso}" aria-pressed="${state.selected.has(iso)}" aria-label="${d.toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" })}, select for day off">${inner}</button>`
-					: `<div class="${cls}">${inner}</div>`;
+				const iso = isoDate(d), inMonth = d.getMonth() === first.getMonth();
+				const chips = shiftsOn(person.schedule, d).map(s => `<span class="chip" title="${s.start}–${s.end}">${short(s.start)}–${short(s.end)}</span>`).join("");
+				cells += `<div class="day ${inMonth ? "" : "out"} ${iso === todayIso ? "today" : ""}"><span class="n">${d.getDate()}</span>${chips}</div>`;
 			}
 
 			viewEl.innerHTML = `
@@ -373,43 +364,14 @@ const VIEWS = {
 				<div class="cal-scroll"><div class="cal">${cells}</div></div>
 				<div class="legend">
 					<span><i style="background:color-mix(in srgb,var(--brand) 30%,transparent)"></i>Shift</span>
-					<span><i style="background:color-mix(in srgb,var(--ok) 35%,transparent)"></i>Approved day off</span>
-					<span><i style="background:color-mix(in srgb,var(--warn) 35%,transparent)"></i>Pending request</span>
-					${own ? `<span>${icon("palm")} Click future days to select them for a day-off request</span>` : ""}
 				</div>
-				${state.selected.size ? `<div class="alert warn" style="margin-top:1em"><div class="row between" style="flex:1">
-					<b>${state.selected.size} day(s) selected: ${fmtDates([...state.selected].sort())}</b>
-					<div class="row"><button class="btn" id="clear">Clear</button><button class="btn primary" id="send">${icon("palm")} Request days off</button></div></div></div>` : ""}
 			</div>`;
 
 			viewEl.querySelector("#prev").onclick = () => { state.offset--; draw(); };
 			viewEl.querySelector("#next").onclick = () => { state.offset++; draw(); };
-			viewEl.querySelector("#who")?.addEventListener("change", e => { state.who = e.target.value; state.selected.clear(); draw(); });
-			viewEl.querySelectorAll("button.day").forEach(c => c.onclick = async () => {
-				const iso = c.dataset.iso;
-				state.selected.has(iso) ? state.selected.delete(iso) : state.selected.add(iso);
-				await draw();
-				viewEl.querySelector(`button.day[data-iso="${iso}"]`)?.focus(); // keep keyboard position after redraw
-			});
-			viewEl.querySelector("#clear")?.addEventListener("click", () => { state.selected.clear(); draw(); });
-			viewEl.querySelector("#send")?.addEventListener("click", async () => {
-				if (await act(api("POST", "/api/me/days-off", { dates: [...state.selected].sort() }), "Request sent to your manager")) { state.selected.clear(); draw(); }
-			});
+			viewEl.querySelector("#who")?.addEventListener("change", e => { state.who = e.target.value; draw(); });
 		};
 		await draw();
-	},
-
-	async "days-off"() {
-		const list = await api("GET", "/api/me/days-off");
-		const used = list.filter(d => d.status === "APPROVED").reduce((n, d) => n + d.dates.length, 0);
-		viewEl.innerHTML = `
-		<div class="grid cols-3" style="margin-bottom:var(--gap)">
-			<div class="card"><small class="muted">Allowance</small><div class="stat">${me.contract.freeDaysAllowance}</div></div>
-			<div class="card"><small class="muted">Used</small><div class="stat">${used}</div></div>
-			<div class="card row between"><div><small class="muted">Left</small><div class="stat">${me.contract.freeDaysAllowance - used}</div></div>
-				<a class="btn primary" href="#/calendar">${icon("plus")} New request</a></div>
-		</div>
-		<div class="list">${list.length ? list.map(requestItem).join("") : empty("palm", "You haven't requested any days off yet.")}</div>`;
 	},
 
 	async history() {
@@ -517,64 +479,6 @@ const VIEWS = {
 		});
 	},
 
-	async inbox() {
-		viewEl.innerHTML = `
-		<div class="tabs" role="tablist" style="max-width:520px">
-			<button role="tab" data-tab="requests" aria-selected="${inboxTab === "requests"}">${icon("palm")} Day-off requests</button>
-			<button role="tab" data-tab="log" aria-selected="${inboxTab === "log"}">${icon("list")} Activity log</button>
-		</div>
-		<div id="inbox-body"></div>`;
-		viewEl.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { inboxTab = b.dataset.tab; route(); });
-		await VIEWS[inboxTab](viewEl.querySelector("#inbox-body"));
-	},
-
-	async requests(el = viewEl) {
-		const all = await api("GET", "/api/days-off");
-		const pending = all.filter(r => r.status === "PENDING");
-		el.innerHTML = `
-		<h2>${icon("inbox")} Pending</h2>
-		<div class="list" style="margin-bottom:2rem">${pending.length ? pending.map(r => `
-			<div class="item"><div class="avatar">${initials(r.employeeName)}</div>
-				<div class="grow"><b>${esc(r.employeeName)}</b><br><span class="muted">${r.dates.length} day(s): ${fmtDates(r.dates)}</span></div>
-				<button class="btn danger" data-deny="${r.id}">${icon("x")} Deny</button>
-				<button class="btn ok" data-approve="${r.id}">${icon("check")} Approve</button></div>`).join("") : empty("check", "All caught up — no pending requests.")}</div>
-		<details class="history"><summary>History (${all.filter(r => r.status !== "PENDING").length})</summary>
-		<div class="list">${all.filter(r => r.status !== "PENDING").map(requestItem).join("") || empty("inbox", "Nothing here yet.")}</div></details>`;
-		el.querySelectorAll("[data-approve],[data-deny]").forEach(b => b.onclick = async () => {
-			const [id, verb] = b.dataset.approve ? [b.dataset.approve, "approve"] : [b.dataset.deny, "deny"];
-			if (await act(api("POST", `/api/days-off/${id}/${verb}`), verb === "approve" ? "Request approved" : "Request denied")) { route(); refreshBadges(); }
-		});
-	},
-
-	async log(el = viewEl) {
-		const events = await api("GET", "/api/log");
-		const fmtDay = iso => new Date(iso + "T00:00").toLocaleDateString(LOCALE, { weekday: "long", day: "numeric", month: "long" });
-		const draw = () => {
-			const shown = events.filter(e => logFilter === "all" || e.type === logFilter);
-			const byDay = Map.groupBy(shown, e => e.date);
-			const count = type => events.filter(e => e.type === type).length;
-			el.innerHTML = `
-			<p class="muted">Missed check-ins and check-outs are recorded here automatically. Reminder window: <b>${settings.warningWindowMinutes} min</b>.</p>
-			<div class="row" style="margin-bottom:1.5rem">
-				<button class="btn ${logFilter === "all" ? "selected" : ""}" data-f="all">${icon("list")} All <span class="badge">${events.length}</span></button>
-				${Object.entries(LOG_TYPES).map(([k, t]) => `<button class="btn ${logFilter === k ? "selected" : ""}" data-f="${k}">${icon(t.icon)} ${t.label} <span class="badge ${t.badge}">${count(k)}</span></button>`).join("")}
-			</div>
-			${shown.length ? [...byDay].map(([day, list]) => `
-				<div class="dept">
-					<div class="row between dept-title"><h2 style="margin:0">${fmtDay(day)}</h2>
-						<div class="row">${Object.entries(LOG_TYPES).filter(([k]) => list.some(e => e.type === k)).map(([k, t]) =>
-							`<span class="badge ${t.badge}">${list.filter(e => e.type === k).length} × ${t.label.toLowerCase()}</span>`).join("")}</div></div>
-					<div class="list">${list.map(e => { const t = LOG_TYPES[e.type]; return `
-						<div class="item">${icon(t.icon)}
-							<div class="grow"><b>${esc(e.employeeName)}</b> ${t.text}<br>
-							<span class="muted">${[e.time && `at ${e.time}`, e.expected && `expected ${e.expected}`, e.detail && esc(e.detail)].filter(Boolean).join(" · ")}</span></div>
-							<span class="badge ${t.badge}">${t.label}</span></div>`; }).join("")}</div>
-				</div>`).join("") : empty("check", "No events of this type. Nice!")}`;
-			el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { logFilter = b.dataset.f; draw(); });
-		};
-		draw();
-	},
-
 	async tokens() {
 		viewEl.innerHTML = `
 		<div class="card" style="margin-bottom:var(--gap)">
@@ -655,12 +559,6 @@ const VIEWS = {
 		draw();
 	},
 };
-
-function requestItem(r) {
-	const b = { PENDING: ["warn", "Pending"], APPROVED: ["ok", "Approved"], DENIED: ["danger", "Denied"] }[r.status];
-	return `<div class="item">${icon("palm")}<div class="grow">${isAdmin() && r.employeeId !== me.id ? `<b>${esc(r.employeeName)}</b><br>` : ""}
-		<span>${r.dates.length} day(s): ${fmtDates(r.dates)}</span></div><span class="badge ${b[0]}">${b[1]}</span></div>`;
-}
 
 // ---------- employee editor (admin) ----------
 const dlg = document.getElementById("dlg");

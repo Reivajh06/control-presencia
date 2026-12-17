@@ -50,53 +50,43 @@ What it does:
 
 ## 2. Quick start
 
-Before anything else: `java -version` and `mvn -v` must both report JDK 21, and Docker must be running. Then start the infrastructure (RabbitMQ + nginx):
+You need **JDK 21**, **Maven** and **Docker** running (`java -version` and `mvn -v` must both report 21). All commands run from the repository root.
+
+**1. Start the infrastructure** (RabbitMQ and nginx):
 
 ```bash
 docker compose up -d --wait
 ```
 
-Then start the modules **in this order**, from the repository root (their data goes to `temp/` under the working directory):
-
-| # | Module | Entry point | Why this order |
-| --- | --- | --- | --- |
-| 1 | infrastructure | `docker compose up -d --wait` (above) | RabbitMQ and nginx must be up before any service connects |
-| 2 | communication-service | `CommunicationEntrypoint` | Connects to RabbitMQ and declares the `shiftshaper.events` exchange |
-| 3 | datahub (6464) | `DatahubEntrypoint` | Subscribes to every event, so it must be listening before the others publish |
-| 4 | management-service (6363) | `ManagementEntrypoint` | Main app and API |
-| 5 | registration-service (6262) | `RegistrationEntrypoint` | Login page; on first start prints the registration token |
-
-Then open http://localhost:8000
-
-### Recommended: start each module on its own
-
-This is how the project is developed, and it matches the design: every module is a separate Maven project that could live in its own repository.
-
-Open the repository root in the IDE (IntelliJ imports each module from its own `pom.xml`) and run the four entry points above, in that order, each as its own run configuration with the repository root as the working directory (IntelliJ's default).
-
-Without an IDE, build and install each module in its own folder, in dependency order, then start them in the order above, one terminal each:
+**2. Build every module once** with the root `pom.xml`. It builds and installs the five modules in dependency order:
 
 ```bash
-for m in shifts-library communication-service datahub registration-service management-service; do (cd $m && mvn -q -DskipTests install); done
+mvn install -DskipTests          # drop -DskipTests to also run the 99 tests
+```
+
+**3. Start the modules in this order, one terminal each**, waiting for each to finish starting before the next:
+
+```bash
 mvn -q -f communication-service/pom.xml exec:java -Dexec.mainClass=reivajh06.shiftshaper.CommunicationEntrypoint
 java -jar datahub/target/datahub-1.0-SNAPSHOT.jar
 java -jar management-service/target/management-service-1.0-SNAPSHOT.jar
 java -jar registration-service/target/registration-service-1.0-SNAPSHOT.jar
 ```
 
-communication-service is a library without a runnable jar, so its entry point runs through Maven's `exec:java`.
+| # | Module | Port | Why this order |
+| --- | --- | --- | --- |
+| 1 | communication-service | — | Declares the `shiftshaper.events` exchange in RabbitMQ (it is a library, so it runs through `exec:java`) |
+| 2 | datahub | 6464 | Subscribes to every event, so it must be listening before anyone publishes |
+| 3 | management-service | 6363 | Main app and API |
+| 4 | registration-service | 6262 | Login page; on the first start it prints the registration token |
 
-### Alternative: build everything with the root `pom.xml`
+In IntelliJ, the same thing: after step 2, run the four entry points (`CommunicationEntrypoint`, `DatahubEntrypoint`, `ManagementEntrypoint`, `RegistrationEntrypoint`) in that order, with the repository root as the working directory (the default).
 
-The root [`pom.xml`](pom.xml) is an aggregator: one command builds, tests and installs all five modules in the right order. It only builds them; the modules are still started one by one, as above.
+**4. Open http://localhost:8000.** On the first start the registration-service console prints a **registration token**. Sign up with it: that first account is the **admin**. To fill the app with fictional people instead, run `python scripts/seed_demo.py` (see [Demo data](#demo-data)).
 
-```bash
-mvn clean install                # add -DskipTests to skip the 99 tests
-```
+**Stopping and resetting.** Stop the four processes (Ctrl+C) and `docker compose down`. All data lives in `temp/` (SQLite databases and the datalake): delete it to start from scratch. Stop the services before `mvn clean` or `mvn install` again: on Windows a running jar is locked.
 
-Stop the running services before `mvn clean`: on Windows a running jar is locked and `clean` cannot delete it.
-
-On the very first start, registration-service has no accounts, so it **prints a registration token** in its console. Sign up with it: the first account is the **admin**.
+Each module is still a standalone Maven project (none uses the root `pom.xml` as `<parent>`), so it can also be built on its own with `mvn install` in its folder, after the modules it depends on.
 
 ---
 
@@ -174,7 +164,7 @@ To start from scratch, stop the services and delete `temp/`.
 
 | Username | Shows |
 | --- | --- |
-| `boss` | Admin: Team, Inbox, Invite tokens, Settings |
+| `boss` | Admin: Team, Invite tokens, Settings |
 | `office`, `restaurant`, `nurse`, `oncall` | The schedule types: continuous office hours, split restaurant shifts, night shifts, weekend on-call |
 | `ontime`, `late`, `absent` | Today's scenarios, placed around the moment the script runs: present, late, absent |
 | `soon` | Log in as her to see the start-of-shift reminder (her shift starts 8 minutes after the run) |
@@ -675,7 +665,7 @@ Two web apps, plain HTML/CSS/JavaScript with no build step, each served by its s
 | App | Served by | Screens |
 | --- | --- | --- |
 | Login / sign-up | registration-service at `/` | Log in, sign up with an invitation token |
-| Main app | management-service at `/app/` | **Today** (clock in/out, live clock), **Calendar**, **History**, **My days off**; for admins: **Team** (live status), **Inbox**, **Invite tokens**, **Settings** (roles, departments, tolerance, templates) |
+| Main app | management-service at `/app/` | **Today** (clock in/out, live clock, shift reminders, this week's hours against the schedule, an *Available/Away* status shown only to the user), **Calendar**, **History**; for admins: **Team** (live status), **Invite tokens**, **Settings** (roles, departments, tolerance, templates) |
 
 The three modules the assignment asks for:
 
@@ -696,6 +686,8 @@ All HTTP calls go through one module, [`api.js`](management-service/src/main/res
 3. **Shift reminders for employees.** The *Today* screen warns before a shift starts and before it ends, with optional desktop notifications.
 4. **Invitation-only accounts.** Nobody can sign up without a one-time token generated by an admin.
 5. **Configurable tolerance** for lateness, changeable at runtime from the settings.
+6. **Schedule templates.** Named weekly schedules (bartender, cook, night nurse...) that an admin defines once and applies to any employee from the employee form.
+7. **Departments and roles.** Employees are grouped by department on the team board, and roles and departments are managed from the settings.
 
 > TODO: pick which of these you present as *the* own idea and keep the justification focused on it.
 
@@ -768,7 +760,7 @@ Run on 2026-12-17 against a fresh `git clone -b develop` (commit `23e9110`) with
 - **History of deleted employees** is only in the datalake; management deletes their rows.
 - **Forgotten checkouts are not corrected.** While a shift is open it is flagged (`CHECKOUT_PENDING` live, `NO_CHECKOUT` in the history). But an IN after an IN is rejected, so the employee clocks out the next time they come: that pair becomes one very long shift with no incident, and its hours are counted as they are. Admin corrections of clock-ins are not implemented.
 - **Shifts last less than a day.** Slots are looked up for yesterday, today and tomorrow, both live and in the history.
-- **Days off** exist in the frontend (mock) but have no backend endpoints yet.
+- **Days off are not tracked.** The contract records how many free days an employee is entitled to (`freeDaysAllowance`, shown on *Today*), but requesting, approving and enforcing them is out of scope: a day off is not taken into account by the status or the history.
 - **Templates cannot be edited.** There is no update endpoint: to change one, delete it and create it again.
 - **Tolerance** is kept in memory and goes back to 10 minutes on restart without publishing an event, so after a restart the history keeps judging with the last logged change while the live status uses 10 minutes.
 - **Passwords** are hashed with plain SHA-256 (no salt). Acceptable for a course project, not for production.
